@@ -3,13 +3,15 @@ id: UC-01
 title: Spin the wheel
 actor: viewer
 supporting: [platform, vendor]
+mvp: yes
 status: tested+gap
-gaps: [G9, G15, G16]
+gaps: [G9, G15, G16, G17, G18, G19]
 depends: [UC-11, UC-12]
+revisited: 2026-11-29
 ---
 Goal: pay for one spin and receive a fairly drawn prize.
 Trigger: viewer presses "Spin" in the widget.
-Pre: model is live; wheel version active; widget holds a valid `widget_token`.
+Pre: model is live; wheel version active; the model is not in the A/B control arm (UC-13); widget holds a valid `widget_token`.
 Post: platform charged once, by its own rules; prize in the model's queue (UC-10); result verifiable (UC-02).
 
 Rule: the vendor never sees the viewer's balance, limits or promotions and never asks for money. It checks model capacity, locks the price, notifies the platform and waits for the platform to confirm the amount it charged.
@@ -20,26 +22,26 @@ stateDiagram-v2
   requested --> committed: platform commit {paid_amount}
   requested --> cancelled: platform cancel {message}
   requested --> expired: no commit in 60 s
-  committed --> [*]: prize queued, spin.result
+  committed --> [*]: draw, prize queued, spin.result
 ```
 
 ## Main
-1. Widget shows the wheel: prizes, chances, spin price, and whether spins are available now. [tested: GET /wheels/{id}/public, T:170]
-2. Viewer presses "Spin"; widget sends the spin request with its viewer token. [tested: POST /spins, T:48, T:170]
-3. Vendor checks the model can take one more prize and the price has not changed, locks the price, commits to a draw seed and returns its hash; widget shows "waiting for payment". [tested: admission.js, T:48 | gap: spins awaiting payment are not counted towards capacity, G16]
-4. Vendor notifies the platform: viewer X requested a spin at price P. It does not wait for an answer. [tested: webhook spin.requested, T:48]
+1. Platform issues `widget_token` (JWT ≤15 min: `model_id`, `viewer_id`, optional `display_name`). Widget shows the wheel: prizes, chances, spin price, and whether spins are available now. [tested: GET /wheels/{id}/public, T:170 | gap: token carries `wheel_id`, G17]
+2. Viewer presses "Spin"; widget sends the spin request with its viewer token, `shown_price` (required) and an idempotency key. [tested: POST /spins, T:48, T:170 | gap: `shown_price` optional, G9; no widget idempotency, G15]
+3. Vendor checks the model is live and can take one more prize, and that the price has not changed; locks the price, commits to a draw seed and returns its hash; widget shows "waiting for payment". [tested: admission.js, T:48 | gap: `live` not checked, G18; spins awaiting payment not counted, G16]
+4. Vendor notifies the platform: viewer X requested a spin at price P. It does not wait for an answer. Every stream viewer sees that the winner's `display_name` (or "a viewer") is spinning; never the internal `viewer_id`. [tested: webhook spin.requested, T:48 | gap: WS spin.created carries viewer_id, G19]
 5. Platform applies its rules (balance, limits, promotions), charges its wallet and confirms with the amount actually paid. [tested: POST /spins/{id}/commit {paid_amount}, T:48]
-6. Vendor draws once, records the paid amount, puts the prize in the model's queue and reports the result to the platform. [tested: fair.js, T:48, T:75]
+6. Vendor draws once, records the paid amount, puts the prize in the model's queue (an empty-sector outcome takes no slot, UC-10) and reports the result to the platform. [tested: fair.js, T:48, T:75]
 7. Widget shows the result. [server: WS spin.result]
 
 ## Alternatives
-- A1 (from step 3) Price changed since it was shown: vendor returns 409 `price_changed` with the new price; widget asks the viewer to confirm; continue at step 2. [tested: T:170 | gap: G9]
+- A1 (from step 3) Price changed since it was shown: 409 `price_changed` with the new price; widget asks the viewer to confirm; continue at step 2. In MVP the price changes only when the platform republishes the wheel (dynamic price is off). "Honoured N s after display" waits for dynamic price (G9). [tested: T:170]
 - A2 (from step 5) Platform charges less (discount, free spin): confirms with the lower amount, 0 included; vendor records it without checks. [tested: T:123]
 - A3 (from step 7) Viewer's connection drops: on reconnect the widget fetches the spin and shows the result. [spec: GET /spins/{id}]
 - A4 (from step 2) Repeated click: one spin. [gap: G15, widget requests carry no idempotency key; platform calls do, T:88]
 
 ## Exceptions
-- E1 (from step 3) Model cannot take another prize (queue full, stream ending, wheel off): no spin; widget shows "wheel paused". [tested: T:136, T:159]
+- E1 (from step 3) Model cannot take another prize (offline, queue full, stream ending, wheel off): 409 with reason `model_offline` | `queue_full` | `stream_ending` | `wheel_inactive`; no spin; widget shows "wheel paused". [tested: T:136, T:159 | gap: model_offline, G18]
 - E2 (from step 5) Platform declines, for any reason: it cancels the spin with a message; the widget shows that message as is. Nothing is drawn. [tested: T:103 | server: WS spin.cancelled]
 - E3 (from step 5) Platform does not confirm within 60 s: spin expires, platform receives `spin.expired`; a late confirm gets 409 `spin_expired`. If the platform had already charged, it refunds on its side. [tested: T:114]
 
@@ -57,6 +59,18 @@ Scenario: Main. Spin and receive a prize
   And the spin records paid amount 50
   And the prize enters the model's queue
   And the widget shows the result
+
+@UC-01 @main @gap
+Scenario: Main. Shown price is required
+  When the widget sends a spin request without shown_price
+  Then the server answers 422 and no spin is created
+
+@UC-01 @main @gap
+Scenario: Main. Other viewers see the display name only
+  Given viewer "v-1" has display_name "Alex" in the widget_token
+  When "v-1" presses "Spin"
+  Then every stream viewer receives spin.created with "Alex"
+  And the event contains no viewer_id
 
 @UC-01 @A1 @tested
 Scenario: A1. Price changed since it was shown
@@ -90,6 +104,13 @@ Scenario: E1. Model cannot take another prize
   When the viewer presses "Spin"
   Then no spin is created
   And the widget shows "wheel paused"
+
+@UC-01 @E1 @gap
+Scenario: E1. Model offline
+  Given the platform has reported live = false
+  When the viewer presses "Spin"
+  Then the answer is 409 with reason model_offline
+  And no spin is created
 
 @UC-01 @E2 @tested
 Scenario: E2. Platform declines
