@@ -32,10 +32,10 @@ MVP is one pilot platform: sell spins, keep the prize queue, compare wheel versi
 - Operator interface: API only. The platform configures wheels and marks prizes done through signed API calls from its own backend or config file. Platform Control Panel (G5) is not in MVP.
 - Prize responsibility: the vendor is not responsible for unfulfilled prizes and never refunds a drawn spin. Fulfilment, refunds and complaints are the platform's business, in its own wallet; the vendor is not told about refunds (UC-06, G1 closed).
 - Stream end: pending prizes close as `unfulfilled` if the stream stays offline past a grace period (placeholder 10 min); no money moves; the queue starts empty next stream (UC-10 E2, G3).
-- Fee: revenue share, f × Σ `paid_amount` of committed spins, as the platform reported it at commit. A platform refund after the draw does not change the fee.
+- Fee: revenue share, a percent f of each spin: f × Σ `paid_amount` of committed spins, as the platform reported it at commit. A platform refund after the draw does not change the fee.
 - Price: locked at the click; a changed price is re-confirmed (UC-01 A1). Dynamic price is off in MVP (G21), so the "honoured for N s after display" rule waits for it (G9).
 - A/B: arms A and B (different k, z) plus a control arm without the wheel. Each model is assigned to an arm by hash of `model_id` for the whole period (2–4 weeks); never per viewer (UC-13 A1, G10). The platform exports menu spending per model and day.
-- Promotions (UC-08): the platform's own business under Option C; it confirms the amount it charged. Nothing to build on the vendor side.
+- Promotions (UC-08): the platform's own business; it charges by its own rules and confirms the amount it charged. Nothing to build on the vendor side.
 - Partial: UC-02 keeps the fairness endpoint (done); the check screen in the widget is not in MVP.
 - Not MVP: UC-03 history, UC-05 manual pause, UC-07 disputes, UC-09 reports dashboard. Out of scope: UC-06 vendor refund.
 
@@ -47,7 +47,7 @@ Every MVP use case was revisited one by one before development; `revisited:` in 
 - operator: platform staff. Configures wheels per `model_id`, marks prizes done, resolves disputes, runs promotions, reads reports. In MVP works through the platform's own backend or config file (API only); Platform Control Panel (G5) later.
 - platform: platform backend. On `spin.requested` decides and takes payment (balance, limits, promotions are its business), then confirms with the paid amount or cancels with a message. Reports stream state, shows the queue to the model. Responsible for prize fulfilment and any refund after the draw.
 - model: performs prizes on stream. Configures nothing; no interface of her own.
-- vendor: us. Owns price, admission (model capacity), draw, prize queue, audit log (`server/`, `calc/`) and the viewer widget the platform embeds. Never sees the viewer's balance, limits or promotions.
+- vendor: us. Owns price (its pricing algorithm is never disclosed to the platform; the platform picks k on the vendor's advice), admission (model capacity), draw, prize queue, audit log (`server/`, `calc/`) and the viewer widget the platform embeds. Never sees the viewer's balance, limits or promotions.
 
 ## File format
 

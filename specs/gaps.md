@@ -36,7 +36,7 @@ MVP gaps first, then later ones, then closed ones.
 
 | ID | Question | UCs | Status |
 |---|---|---|---|
-| Q8 | Upper limit for markup k (and the platform price ceiling); starting k for the first wheels | 04 13 | Open; working assumption: platform setting, required at onboarding |
+| Q8 | Upper limit for markup k (and the platform price ceiling); starting k for the first wheels | 04 13 | Starting k answered: the platform picks k; the vendor advises starting parameter sets for testing the wheel (already chosen). Upper limit open; working assumption: platform setting, required at onboarding |
 | Q1 | Who marks a prize done: operator, or model via a button on the platform's stream screen? | 10 | Answered for MVP: the platform calls `POST /queue/{id}/complete`; who presses the button on its side is the platform's choice |
 | Q2 | Does the platform config file stay supported next to the panel; which wins on conflict? | 04 | Moot for MVP: no panel, API only |
 | Q3 | Who may refund after the draw? | 06 | Answered: nobody on the vendor side; the platform in its own wallet |

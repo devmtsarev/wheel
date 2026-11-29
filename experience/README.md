@@ -39,7 +39,7 @@ The default player surface is transparent, with a wheel, priced spin action and 
 
 ## Production integration boundary
 
-The production viewer widget is MVP and is built from `embed/` and `player/` (gap G20 in `specs/gaps.md`). The contract is `api/` (Option C); the prototype's wallet, refunds and price formula do not carry over:
+The production viewer widget is MVP and is built from `embed/` and `player/` (gap G20 in `specs/gaps.md`). The contract is `api/`: the platform charges, then confirms the spin with the amount it charged. The prototype's wallet, refunds and price formula do not carry over:
 
 1. The platform backend issues a short-lived `widget_token` per viewer (`model_id`, `viewer_id`, optional `display_name`). Never put credentials in the embed script or URL.
 2. The server owns wheel versions, chances, price, randomness, admission and idempotent spin creation. It never sees balances, limits or promotions: the platform charges in its own wallet and confirms the spin with the amount it charged, or cancels it with a message for the viewer.
