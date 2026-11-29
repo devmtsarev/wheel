@@ -5,7 +5,8 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 
-const { createStore } = require('./store.js');
+const { openJournal } = require('./journal.js');
+const { createStore, initialState } = require('./store.js');
 const { createWebhooks } = require('./webhooks.js');
 const { verifySignature, verifyWidgetToken } = require('./sign.js');
 const { newServerSeed, rollPpm, pickIndex, contentHash } = require('./fair.js');
@@ -21,17 +22,42 @@ const FAIR_ALGORITHM =
   'Число попадает в интервал пункта по кумулятивным ppm. Проверка: SHA-256(server_seed) == server_seed_hash.';
 
 function createApp(config) {
-  const store = createStore();
+  const journal = openJournal(config.database || ':memory:', initialState());
+  let store = createStore(journal.read());
+  let afterCommit;
+  let stopped = false;
+  const sending = new Set();
+  function transaction(work, save = true) {
+    const effects = [];
+    afterCommit = effects;
+    try {
+      journal.write(state => { store = createStore(state); work(); }, save);
+    } finally { afterCommit = null; }
+    for (const effect of effects) effect();
+  }
+  function deliver(platformId, event) {
+    if (stopped || sending.has(event.event_id)) return;
+    sending.add(event.event_id);
+    hooks.get(platformId).deliver(event);
+  }
+  function enqueue(platformId, event) {
+    store.outbox.set(event.event_id, {platformId,event});
+    afterCommit.push(() => deliver(platformId,event));
+  }
   const hooks = new Map(); // platform_id → webhooks
   for (const [key, pl] of Object.entries(config.platforms)) {
     pl.key = key;
-    hooks.set(pl.id, createWebhooks(pl, { transport: config.transport, log: config.log || (() => {}) }));
+    hooks.set(pl.id, createWebhooks(pl, { transport: config.transport, onDone(id) {
+      sending.delete(id);
+      if (!stopped) journal.write(state => state.outbox.delete(id));
+    }, log: config.log || (() => {}) }));
   }
 
   // ---------- WebSocket ----------
   const rooms = new Map(); // wheel_id → Set<ws>
   const wss = new WebSocketServer({ noServer: true });
   function broadcast(wheelId, msg) {
+    if (afterCommit) { afterCommit.push(() => broadcast(wheelId,msg)); return; }
     const set = rooms.get(wheelId);
     if (!set) return;
     const s = JSON.stringify(msg);
@@ -43,6 +69,7 @@ function createApp(config) {
     send(res, status, { code, message, request_id: res.req._rid, ...extra });
   };
   const send = (res, status, body) => {
+    if (afterCommit) { afterCommit.push(() => send(res,status,body)); return; }
     const s = JSON.stringify(body);
     res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(s) });
     res.end(s);
@@ -66,7 +93,7 @@ function createApp(config) {
 
   function spinView(spin) {
     const out = { ...spin };
-    delete out._server_seed;
+    delete out._server_seed; delete out._intent_key;
     out.server_seed = spin.status === 'committed' ? spin._server_seed : null;
     return out;
   }
@@ -100,11 +127,22 @@ function createApp(config) {
     return { status: 201, body: wheelView(wheel) };
   }
 
-  function createSpin(pl, body, widget) {
+  function createSpin(pl, body, widget, intentKey) {
     const wheel = store.wheels.get(body.wheel_id);
     if (!wheel || wheel.platform_id !== pl.id) return { status: 404, body: { code: 'not_found', message: 'нет такой версии колеса' } };
     if (widget && widget.wheel_id !== wheel.id) return { status: 403, body: { code: 'forbidden', message: 'токен выдан на другое колесо' } };
     const viewerId = widget ? widget.viewer_id : body.viewer_id;
+
+    if (typeof viewerId !== 'string' || !viewerId.trim() || typeof body.client_seed !== 'string' ||
+        (widget && !Number.isSafeInteger(body.shown_price))) {
+      return {status:422, body:{code:'validation_failed',message:'Нужны зритель, client_seed и показанная зрителю цена.'}};
+    }
+    if (body.accept_before !== undefined && (!Number.isSafeInteger(body.accept_before) ||
+        body.accept_before <= Date.now() || body.accept_before > Date.now() + 30000)) {
+      return {status:409,body:{code:'intent_expired',message:'Подтвердите вращение заново.'}};
+    }
+    const pending = [...store.spins.values()].find(s => s.wheel_id === wheel.id && s.viewer_id === viewerId && s.status === 'requested');
+    if (pending) return {status:409,body:{code:'spin_in_progress',spin_id:pending.id,message:'Предыдущее вращение ожидает подтверждения.'}};
 
     // вендор проверяет только ёмкость модели и цену; баланс, лимиты и акции — дело платформы
     const adm = admissionCheck(store, wheel);
@@ -117,8 +155,10 @@ function createApp(config) {
 
     const { seed, hash } = newServerSeed();
     const nonce = [...store.spins.values()].filter((s) => s.viewer_id === viewerId && s.wheel_id === wheel.id).length;
+    if (body.shown_nonce !== undefined && body.shown_nonce !== nonce)
+      return {status:409,body:{code:'wheel_updated',message:'Состояние вращения изменилось.'}};
     const spin = {
-      id: store.id('spn'), wheel_id: wheel.id, model_id: wheel.model_id, viewer_id: viewerId,
+      _intent_key:widget ? intentKey : null, id: store.id('spn'), wheel_id: wheel.id, model_id: wheel.model_id, viewer_id: viewerId,
       status: 'requested', price, paid_price: null,
       expires_at: new Date(Date.now() + SPIN_TTL_S * 1000).toISOString(),
       server_seed_hash: hash, _server_seed: seed,
@@ -131,17 +171,18 @@ function createApp(config) {
 
     // уведомление, а не запрос денег: вендор не ждёт ответа
     const wh = hooks.get(pl.id);
-    wh.deliver(wh.newEvent('spin.requested', {
+    enqueue(pl.id, wh.newEvent('spin.requested', {
       spin_id: spin.id, wheel_id: wheel.id, model_id: spin.model_id, viewer_id: viewerId,
       price, server_seed_hash: hash, expires_at: spin.expires_at,
     }));
+    notifyAvailability(wheel);
     broadcast(wheel.id, { type: 'spin.created', spin_id: spin.id, viewer_id: viewerId });
     return { status: 201, body: spinView(spin) };
   }
 
   function commitSpin(pl, spin, body) {
     if (spin.status === 'committed') return { status: 200, body: spinView(spin) }; // идемпотентно по смыслу
-    if (!Number.isInteger(body.paid_amount) || body.paid_amount < 0) {
+    if (!Number.isSafeInteger(body.paid_amount) || body.paid_amount < 0 || body.paid_amount > spin.price) {
       return { status: 422, body: { code: 'validation_failed', message: 'paid_amount: целое число токенов ≥ 0, которое платформа фактически списала' } };
     }
     if (spin.status === 'requested' && +new Date(spin.expires_at) < Date.now()) cancelSpin(pl, spin, 'expired');
@@ -167,7 +208,7 @@ function createApp(config) {
     store.audit('spin.committed', { spin_id: spin.id, paid: spin.paid_price, roll_ppm: roll, item: item.name });
 
     const wh = hooks.get(pl.id);
-    wh.deliver(wh.newEvent('spin.result', {
+    enqueue(pl.id, wh.newEvent('spin.result', {
       spin_id: spin.id, model_id: spin.model_id, viewer_id: spin.viewer_id,
       result: { item_name: item.name, item_price: item.price, queue_item_id: queueItem.id },
       fairness: { server_seed_hash: spin.server_seed_hash, roll_ppm: roll },
@@ -186,22 +227,27 @@ function createApp(config) {
     store.audit('spin.' + reason, { spin_id: spin.id });
     if (reason === 'expired') {
       const wh = hooks.get(pl.id);
-      wh.deliver(wh.newEvent('spin.expired', { spin_id: spin.id, model_id: spin.model_id, viewer_id: spin.viewer_id }));
+      enqueue(pl.id, wh.newEvent('spin.expired', { spin_id: spin.id, model_id: spin.model_id, viewer_id: spin.viewer_id }));
     }
+    notifyAvailability(store.wheels.get(spin.wheel_id));
     broadcast(spin.wheel_id, { type: 'spin.' + reason, spin_id: spin.id, viewer_id: spin.viewer_id, message: spin.cancel_message });
     return { status: 200, body: spinView(spin) };
   }
 
-  function notifyQueue(wheel) {
-    const stream = store.streamOf(wheel.model_id);
-    const pending = store.pendingQueue(wheel.model_id);
-    broadcast(wheel.id, { type: 'queue.updated', length: pending.length, limit: stream.queue_limit ?? 5 });
+  function notifyAvailability(wheel) {
     const adm = admissionCheck(store, wheel);
     const paused = !adm.ok && (adm.reason === 'queue_full' || adm.reason === 'stream_ending');
     if (paused !== !!wheel._paused) {
       wheel._paused = paused;
       broadcast(wheel.id, paused ? { type: 'wheel.paused', reason: adm.reason } : { type: 'wheel.resumed' });
     }
+  }
+
+  function notifyQueue(wheel) {
+    const stream = store.streamOf(wheel.model_id);
+    const pending = store.pendingQueue(wheel.model_id);
+    broadcast(wheel.id, { type: 'queue.updated', length: pending.length, limit: stream.queue_limit ?? 5 });
+    notifyAvailability(wheel);
     const np = dynamicPrice(store, wheel);
     if (np != null && np !== undefined && np !== null) {
       broadcast(wheel.id, { type: 'price.changed', price: wheel.current_price, valid_for_s: PRICE_VALID_FOR_S });
@@ -209,7 +255,7 @@ function createApp(config) {
   }
 
   // вращения без подтверждения оплаты: каждые 5 секунд
-  const sweeper = setInterval(() => {
+  const sweeper = setInterval(() => transaction(() => {
     const now = Date.now();
     for (const spin of store.spins.values()) {
       if (spin.status === 'requested' && +new Date(spin.expires_at) < now) {
@@ -218,7 +264,7 @@ function createApp(config) {
       }
     }
     store.idemSweep();
-  }, 5000);
+  }), 5000);
   if (sweeper.unref) sweeper.unref();
 
   // ---------- маршрутизация ----------
@@ -230,14 +276,20 @@ function createApp(config) {
       const body = Buffer.concat(chunks).toString();
       let json = {};
       if (body) { try { json = JSON.parse(body); } catch { return err(res, 400, 'bad_json', 'тело не JSON'); } }
-      route(req, res, body, json).catch((e) => {
+      try {
+        // An absent receipt after the deadline is final only after earlier writers have committed.
+        if (req.method === 'GET' && req.url.split('?')[0].replace(/\/+$/,'') === '/v1/spins/intent')
+          transaction(() => route(req,res,body,json), false);
+        else if (req.method === 'GET') { store = createStore(journal.read()); route(req,res,body,json); }
+        else transaction(() => route(req,res,body,json));
+      } catch (e) {
         (config.log || console.error)('unhandled', e);
         err(res, 500, 'internal', 'внутренняя ошибка');
-      });
+      }
     });
   });
 
-  async function route(req, res, rawBody, body) {
+  function route(req, res, rawBody, body) {
     const u = new URL(req.url, 'http://x');
     const path = u.pathname.replace(/\/+$/, '') || '/';
     const m = (re) => path.match(re);
@@ -265,17 +317,21 @@ function createApp(config) {
     // виджету доступно только своё
     const widgetAllowed = () =>
       (method === 'GET' && m(/^\/v1\/wheels\/[^/]+\/public$/)) ||
+      (method === 'GET' && path === '/v1/spins') ||
       (method === 'POST' && path === '/v1/spins') ||
       (method === 'GET' && m(/^\/v1\/spins\/[^/]+(\/fairness)?$/));
     if (w && !widgetAllowed()) return err(res, 403, 'forbidden', 'widget_token не даёт доступ к этому методу');
 
     // --- идемпотентность POST ---
-    if (method === 'POST' && pl) {
+    if (method === 'POST') {
       const key = req.headers['idempotency-key'];
       if (!key) return err(res, 400, 'idempotency_required', 'нет Idempotency-Key');
-      const prev = store.idemGet(platform.id, key);
+      const scope = JSON.stringify([platform.id,w?.wheel_id,w?.viewer_id]);
+      const fingerprint = crypto.createHash('sha256').update(path + '\n' + rawBody).digest('hex');
+      const prev = store.idemGet(scope, key);
+      if (prev && prev.fingerprint !== fingerprint) return err(res,409,'idempotency_conflict','Ключ использован для другого запроса.');
       if (prev) return send(res, prev.status, prev.body);
-      res._idemSave = (status, out) => store.idemPut(platform.id, key, status, out);
+      res._idemSave = (status, out) => store.idemPut(scope, key, status, out, fingerprint);
     }
 
     const reply = ({ status, body: out }) => {
@@ -294,11 +350,12 @@ function createApp(config) {
     if ((g = m(/^\/v1\/wheels\/([^/]+)\/public$/)) && method === 'GET') {
       const wheel = store.wheels.get(g[1]);
       if (!wheel || wheel.platform_id !== platform.id) return err(res, 404, 'not_found', 'нет такой версии');
+      if (w && w.wheel_id !== wheel.id) return err(res,403,'forbidden','чужое колесо');
+      res.setHeader('cache-control','private, no-store');
       const adm = admissionCheck(store, wheel);
-      const k = wheel.current_price && wheel.stats.ev ? wheel.current_price / wheel.stats.ev : 1;
       const win = wheel.items.reduce((s, it) => s + (it.price >= wheel.current_price ? it.ppm : 0), 0);
       return send(res, 200, {
-        wheel_id: wheel.id,
+        wheel_id: wheel.id, server_time:Date.now(), ...(w && {viewer_id:w.viewer_id,viewer_nonce:[...store.spins.values()].filter(s => s.wheel_id === wheel.id && s.viewer_id === w.viewer_id).length}),
         items: wheel.items.map((it) => ({ name: it.name, price: it.price, ppm: it.ppm })),
         current_price: wheel.current_price, price_valid_for_s: PRICE_VALID_FOR_S,
         win_chance_ppm: win, content_hash: wheel.content_hash, paused: !adm.ok,
@@ -318,9 +375,20 @@ function createApp(config) {
     if (method === 'POST' && path === '/v1/pricing/quote') {
       return send(res, 200, quote(body.items, body.price_k || DEFAULT_K, body.params || {}));
     }
-    if (method === 'POST' && path === '/v1/spins') return reply(createSpin(platform, body, w));
+    if (method === 'POST' && path === '/v1/spins') return reply(createSpin(platform, body, w, req.headers['idempotency-key']));
+    if (w && method === 'GET' && path === '/v1/spins/intent') {
+      res.setHeader('cache-control','private, no-store');
+      const key = u.searchParams.get('key');
+      if (!key) return err(res,400,'key_required','Нужен ключ вращения.');
+      const spin = [...store.spins.values()].find(s => s.wheel_id === w.wheel_id && s.viewer_id === w.viewer_id && s._intent_key === key);
+      return send(res,200,{spin:spin ? spinView(spin) : null, server_time:Date.now()});
+    }
     if (method === 'GET' && path === '/v1/spins') {
       let items = [...store.spins.values()].filter((s) => store.wheels.get(s.wheel_id)?.platform_id === platform.id);
+      if (w) {
+        res.setHeader('cache-control','private, no-store');
+        items = items.filter(s => s.wheel_id === w.wheel_id && s.viewer_id === w.viewer_id);
+      }
       for (const [q, f] of [['model_id', 'model_id'], ['wheel_id', 'wheel_id'], ['viewer_id', 'viewer_id'], ['status', 'status']]) {
         const vq = u.searchParams.get(q); if (vq) items = items.filter((s) => s[f] === vq);
       }
@@ -329,7 +397,7 @@ function createApp(config) {
     if ((g = m(/^\/v1\/spins\/([^/]+)(\/(commit|cancel|fairness))?$/))) {
       const spin = store.spins.get(g[1]);
       if (!spin || store.wheels.get(spin.wheel_id)?.platform_id !== platform.id) return err(res, 404, 'not_found', 'нет такого вращения');
-      if (w && spin.viewer_id !== w.viewer_id) return err(res, 403, 'forbidden', 'чужое вращение');
+      if (w && (spin.viewer_id !== w.viewer_id || spin.wheel_id !== w.wheel_id)) return err(res, 403, 'forbidden', 'чужое вращение');
       const sub = g[3];
       if (!sub && method === 'GET') return send(res, 200, spinView(spin));
       if (sub === 'fairness' && method === 'GET') {
@@ -401,9 +469,10 @@ function createApp(config) {
     });
   });
 
+  for (const {platformId,event} of store.outbox.values()) deliver(platformId,event);
   return {
-    server, store, broadcast,
-    stop() { clearInterval(sweeper); for (const h of hooks.values()) h.stop(); wss.close(); server.close(); },
+    server, get store() { return createStore(journal.read()); }, broadcast,
+    stop() { stopped = true; clearInterval(sweeper); journal.close(); for (const h of hooks.values()) h.stop(); wss.close(); server.close(); },
   };
 }
 

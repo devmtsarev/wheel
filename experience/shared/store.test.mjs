@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 const fairness=readFileSync(new URL('./fairness.js',import.meta.url),'utf8').replace(/export \{[^}]+\};/, '');
 const source=fairness+'\n'+readFileSync(new URL('./store.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replaceAll('export ','');
-function setup(snapshot){const saved=new Map(snapshot?[['wheel-experience-v1',JSON.stringify(snapshot)]]:[]);let queue=Promise.resolve();const c={TextEncoder,window:{addEventListener(){}},navigator:{locks:{request(_key,fn){const next=queue.then(fn);queue=next.catch(()=>{});return next;}}},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},crypto:webcrypto};return vm.runInNewContext(source+'\n({read,spin,topUp,pause,fulfill,metrics,selectPrize,ensureEpoch,revealEpoch,rollPpm,sha256Hex,PRIZES,sessionSpent,newDemoSession,menuFor,saveMenu,priceMenu,automaticPricing})',c);}
+function setup(snapshot){const saved=new Map(snapshot?[['wheel-experience-v1',JSON.stringify(snapshot)]]:[]);let queue=Promise.resolve();const c={TextEncoder,window:{addEventListener(){}},navigator:{locks:{request(_key,opts,fn){const next=queue.then(fn??opts);queue=next.catch(()=>{});return next;}}},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},crypto:webcrypto};return vm.runInNewContext(source+'\n({read,spin,topUp,pause,fulfill,metrics,selectPrize,ensureEpoch,revealEpoch,rollPpm,sha256Hex,PRIZES,sessionSpent,newDemoSession,menuFor,saveMenu,priceMenu,automaticPricing})',c);}
 
 test('inverse chances and aggregate overhead follow the agreed equation',()=>{const m=setup(),r=m.priceMenu([{kind:'experience',value:100},{kind:'experience',value:200}],12,20);assert.equal(r.menu[0].weight,5);assert.equal(r.menu[1].weight,2.5);assert.equal(r.menu[2].weight,92.5);assert.equal(r.ev,10);});
 test('automatic price scales with action prices and overhead',()=>{const m=setup(),rows=[{kind:'experience',value:100},{kind:'experience',value:200}];const a=m.automaticPricing(rows,20),b=m.automaticPricing(rows.map(p=>({...p,value:p.value*10000})),20),c=m.automaticPricing(rows,50);assert.equal(a.price,128);assert.equal(b.price,1280000);assert.equal(c.price,160);assert.equal(a.menu[0].weight,b.menu[0].weight);assert.ok(a.actualMarkup>=20-1e-9);});
@@ -26,3 +26,16 @@ test('generated demo scenarios all satisfy pricing invariants',async()=>{const S
 
 test('experimental pacing derives whole-token offers and survives operator saves',async()=>{const m=setup();await m.ensureEpoch();const before=m.read(),menu=m.menuFor(before);const quote=m.automaticPricing(menu,800,.1);await m.saveMenu(menu,before.version,{markup:800,targetWinProbability:.1});const s=m.read();assert.equal(s.price,quote.price);assert.equal(s.targetWinProbability,.1);assert.ok(s.menu.at(-1).weight>=90);await m.saveMenu(m.menuFor(s),s.version,{markup:400});assert.equal(m.read().targetWinProbability,.1);assert.equal(m.read().price,m.automaticPricing(menu,400,.1).price);});
 test('experimental updates preserve past charges and reject stale and invalid offers atomically',async()=>{const m=setup(),x=await m.spin('prior'),s=m.read(),snapshot=JSON.stringify(s);for(const target of [0,1,-.1,NaN,Infinity])await assert.rejects(m.saveMenu(m.menuFor(s),s.version,{markup:800,targetWinProbability:target}));assert.equal(JSON.stringify(m.read()),snapshot);await m.saveMenu(m.menuFor(s),s.version,{markup:800,targetWinProbability:.05});assert.equal(JSON.stringify(m.read().spins[0]),JSON.stringify(x));assert.equal(m.read().balance,s.balance);await assert.rejects(m.spin('stale-preview','viewer',s.version),e=>e.code==='WHEEL_UPDATED');const updated=m.read();await m.saveMenu(m.menuFor(updated),updated.version,{markup:20,targetWinProbability:.8});assert.equal(m.read().price,m.automaticPricing(m.menuFor(m.read()),20).price);});
+
+test('disconnect before the storage write preserves the balance, nonce and receipt history', async()=>{
+  const m=setup();
+  await m.ensureEpoch();
+  const state=m.read();
+  const controller=new AbortController();
+  const task=m.spin('aborted','seed',state.version,{
+    price:state.price,epoch:state.epoch.id,nonce:state.epoch.nextNonce,signal:controller.signal,
+  });
+  controller.abort();
+  await assert.rejects(task,{name:'AbortError'});
+  assert.deepEqual(m.read(),state);
+});

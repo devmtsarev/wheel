@@ -4,20 +4,18 @@ const crypto = require('node:crypto');
 
 const id = (prefix) => `${prefix}_${crypto.randomBytes(10).toString('hex')}`;
 
-function createStore() {
-  const wheels = new Map();           // wheel_id → wheel
-  const activeByModel = new Map();    // model_id → wheel_id
-  const spins = new Map();            // spin_id → spin
-  const queues = new Map();           // model_id → [queue item]
-  const queueItems = new Map();       // item_id → {model_id, item}
-  const streams = new Map();          // model_id → stream state
-  const idem = new Map();             // `${platform}:${key}` → {at, status, body}
-  const events = [];                  // аудит-журнал
+function initialState() {
+  return {wheels:new Map(), activeByModel:new Map(), spins:new Map(), queues:new Map(), queueItems:new Map(),
+    streams:new Map(), idem:new Map(), events:[], outbox:new Map()};
+}
+
+function createStore(state) {
+  const {wheels, activeByModel, spins, queues, queueItems, streams, idem, events, outbox} = state;
 
   const audit = (type, data) => { events.push({ at: new Date().toISOString(), type, ...data }); };
 
   return {
-    id, wheels, activeByModel, spins, queues, queueItems, streams, events, audit,
+    id, wheels, activeByModel, spins, queues, queueItems, streams, events, audit, outbox,
 
     queueOf(modelId) {
       if (!queues.has(modelId)) queues.set(modelId, []);
@@ -31,8 +29,8 @@ function createStore() {
     },
 
     idemGet(platformId, key) { return idem.get(`${platformId}:${key}`); },
-    idemPut(platformId, key, status, body) {
-      idem.set(`${platformId}:${key}`, { at: Date.now(), status, body });
+    idemPut(platformId, key, status, body, fingerprint) {
+      idem.set(`${platformId}:${key}`, { at: Date.now(), status, body, fingerprint });
     },
     idemSweep(maxAgeMs = 24 * 3600 * 1000) {
       const cut = Date.now() - maxAgeMs;
@@ -41,4 +39,4 @@ function createStore() {
   };
 }
 
-module.exports = { createStore };
+module.exports = { createStore, initialState };

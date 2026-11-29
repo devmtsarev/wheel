@@ -143,3 +143,11 @@ The fixture includes source hashes, training/evaluation summaries, the measured 
 surface and recorded traces. Held-out sensitivity audiences have no training curves;
 that absence is shown explicitly. Long-term retention and perceived fairness remain
 outside the model, and its high selected premiums are not deployment recommendations.
+
+## Spin controls and reconnects
+
+The hub accepts one spin and holds one optional follow-up. Confirm the next price in the result dialog to start it. Closing the dialog, hiding the player or going offline clears the follow-up. The sound toggle beside Details remembers its setting. Reduced motion skips the rotation.
+
+The default demo stores the debit, draw and receipt in one browser storage write under a Web Lock. For the server-backed player set `data-wheel-id` on the embed script, or open `experience/player/?wheel=WHEEL_ID`. Serve the player and API on the same origin, with an authenticated platform route `GET /widget-token?wheel=…` returning `{"token":"…"}` and the vendor API under `/v1/`. The player checks the displayed terms, allows five seconds for the server to accept the click and saves the request key before sending. After a lost reply, **Проверить** reads the original receipt. The viewer can also see settled spins in Details.
+
+The vendor and wallet each have a local transaction. The mock wallet acknowledges delivery after recording the outcome and reconciles ambiguous replies by spin ID. A spin already accepted while connected can settle after the viewer leaves.

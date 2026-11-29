@@ -76,9 +76,9 @@ const listeners=new Set();
 function notify(){listeners.forEach(fn=>fn());}
 window.addEventListener('storage',e=>{if(e.key===KEY)notify();});
 export function subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}
-async function transact(fn){
+async function transact(fn,signal){
   if(!navigator.locks)throw new Error('This demo needs a browser with Web Locks on localhost or HTTPS.');
-  return navigator.locks.request(KEY,async()=>{const state=read();
+  const run = async()=>{const state=read();
     if(state.menuRevision!==MENU_REVISION){
       if(state.epoch){(state.archivedEpochs??=[]).push({...state.epoch,menu:state.menu||defaultMenu(),menuRevision:state.menuRevision||1});state.epoch=await newEpoch(state.epoch.id+1);}
       state.markup??=20;
@@ -88,15 +88,22 @@ async function transact(fn){
       catch(e){state.pricingError=e.message;}
       state.menuRevision=MENU_REVISION;state.version++;
     }
-    const result=await fn(state);localStorage.setItem(KEY,JSON.stringify(state));notify();return result;});
+    const result=await fn(state);
+    signal?.throwIfAborted();
+    if(signal && navigator.onLine===false)throw Object.assign(new Error('Offline'),{code:'OFFLINE'});
+    localStorage.setItem(KEY,JSON.stringify(state));notify();return result;
+  };
+  return signal ? navigator.locks.request(KEY,{signal},run) : navigator.locks.request(KEY,run);
 }
 export function selectPrize(roll,menu=PRIZES){let total=0;return menu.find(p=>(total+=Math.round(p.weight*10000))>Math.floor(roll*10000+1e-6))||menu.at(-1);}
 async function newEpoch(id){const seed=hex(crypto.getRandomValues(new Uint8Array(32)));return {id,seed,commit:await sha256Hex(seed),nextNonce:0};}
 export function ensureEpoch(){return transact(async s=>{if(!s.epoch)s.epoch=await newEpoch(1);return {id:s.epoch.id,commit:s.epoch.commit,nextNonce:s.epoch.nextNonce};});}
 export function revealEpoch(){return transact(async s=>{if(!s.epoch)s.epoch=await newEpoch(1);const old=s.epoch;const spins=s.spins.filter(x=>x.epochId===old.id).map(x=>({...x,itemId:x.prize.id}));s.epoch=await newEpoch(old.id+1);return {...old,epochId:old.id,spins};});}
-export function spin(key,clientSeed='anon',expectedVersion){return transact(async s=>{
+export function spin(key,clientSeed='anon',expectedVersion, intent={}){return transact(async s=>{
   const previous=s.spins.find(x=>x.key===key);if(previous)return previous;
   if(expectedVersion!==undefined&&expectedVersion!==s.version)throw Object.assign(new Error('The wheel has changed. Review the updated options before spinning.'),{code:'WHEEL_UPDATED'});
+  if(intent.price !== undefined && (intent.price !== s.price || intent.epoch !== s.epoch?.id || intent.nonce !== s.epoch?.nextNonce))
+    throw Object.assign(new Error('Refresh the displayed spin terms.'),{code:'WHEEL_UPDATED'});
   if(s.pricingError)throw Object.assign(new Error('The host needs to update wheel pricing before new spins.'),{code:'JURISDICTION_BLOCKED'});
   if(s.paused)throw Object.assign(new Error('The host has paused new spins. Please check back shortly.'),{code:'JURISDICTION_BLOCKED'});
   if(s.balance<s.price)throw Object.assign(new Error('Not enough demo tokens. Add tokens to continue.'),{code:'INSUFFICIENT_FUNDS'});
@@ -105,7 +112,7 @@ export function spin(key,clientSeed='anon',expectedVersion){return transact(asyn
   const menu=menuFor(s),prize=selectPrize(ppm/10000,menu);
   const result={id:crypto.randomUUID(),key,at:Date.now(),viewer:'You',viewerId:'demo-viewer',stream:'Maya · evening session',price:s.price,version:s.version,prize:{...prize},itemsSnapshot:widgetItems(menu),status:prize.id==='none'?'no-prize':'pending',refunded:0,menuRevision:MENU_REVISION,epochId:s.epoch.id,commit:s.epoch.commit,nonce,clientSeed,ppm};
   s.balance-=s.price;s.spins.push(result);return result;
-});}
+},intent.signal);}
 export function sessionSpent(s){return s.spins.slice(s.sessionStartIndex||0).reduce((n,x)=>n+x.price,0);}
 export function newDemoSession(){return transact(s=>{s.sessionStartIndex=s.spins.length;});}
 export function topUp(){return transact(s=>{s.balance+=200;});}

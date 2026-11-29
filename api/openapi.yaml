@@ -136,6 +136,7 @@ paths:
   /wheels/{wheel_id}/public:
     get:
       tags: [wheels]
+      security: [{licenseKey: [], requestSignature: []}, {widgetToken: []}]
       operationId: getWheelPublic
       summary: Публичные данные для зрителя
       description: |
@@ -172,9 +173,34 @@ paths:
               schema: { $ref: '#/components/schemas/Quote' }
         default: { $ref: '#/components/responses/Error' }
 
+  /spins/intent:
+    get:
+      tags: [spins]
+      operationId: findViewerSpinByKey
+      summary: Проверить исход запроса после разрыва соединения
+      security: [{ widgetToken: [] }]
+      parameters:
+        - { in: query, name: key, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Вращение этого зрителя и колеса либо null. Проверка не создаёт вращение.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server_time, spin]
+                properties:
+                  server_time: { type: integer, description: Unix time in milliseconds. }
+                  spin:
+                    oneOf:
+                      - $ref: '#/components/schemas/Spin'
+                      - { type: 'null' }
+        default: { $ref: '#/components/responses/Error' }
+
   /spins:
     post:
       tags: [spins]
+      security: [{licenseKey: [], requestSignature: []}, {widgetToken: []}]
       operationId: createSpin
       summary: Начать вращение
       description: |
@@ -205,6 +231,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     get:
       tags: [spins, audit]
+      security: [{licenseKey: [], requestSignature: []}, {widgetToken: []}]
       operationId: listSpins
       summary: История вращений
       parameters:
@@ -231,6 +258,7 @@ paths:
   /spins/{spin_id}:
     get:
       tags: [spins]
+      security: [{licenseKey: [], requestSignature: []}, {widgetToken: []}]
       operationId: getSpin
       summary: Вращение
       parameters: [ { $ref: '#/components/parameters/SpinId' } ]
@@ -312,6 +340,7 @@ paths:
   /spins/{spin_id}/fairness:
     get:
       tags: [audit]
+      security: [{licenseKey: [], requestSignature: []}, {widgetToken: []}]
       operationId: getSpinFairness
       summary: Данные для проверки честности
       description: |
@@ -432,6 +461,10 @@ webhooks:
 
 components:
   securitySchemes:
+    widgetToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
     licenseKey:
       type: http
       scheme: bearer
@@ -632,6 +665,9 @@ components:
               price: { type: integer }
               ppm: { type: integer }
         current_price: { type: integer }
+        server_time: { type: integer, description: Unix time in milliseconds. }
+        viewer_id: { type: string, description: Для токена виджета. }
+        viewer_nonce: { type: integer, description: Число принятых запросов зрителя на этом колесе. }
         price_valid_for_s: { type: integer, default: 30 }
         win_chance_ppm: { type: integer, description: 'Шанс, что приз по меню не дешевле цены вращения.' }
         content_hash: { type: string }
@@ -700,11 +736,14 @@ components:
 
     SpinCreate:
       type: object
-      required: [wheel_id, viewer_id, client_seed]
+      description: С токеном виджета обязательна shown_price, viewer_id берётся из токена. При подписи платформы обязателен viewer_id.
+      required: [wheel_id, client_seed]
       properties:
         wheel_id: { type: string }
         viewer_id: { type: string, description: Непрозрачный идентификатор зрителя на платформе; персональные данные не передаются. }
         client_seed: { type: string, minLength: 8, maxLength: 128 }
+        accept_before: { type: integer, description: Крайний срок приёма по серверным часам в миллисекундах Unix. Максимум 30 секунд вперёд. }
+        shown_nonce: { type: integer, minimum: 0, description: Последний показанный viewer_nonce. }
         shown_price: { type: integer, description: 'Цена, которую видел зритель; если она уже не действует, сервер отвечает 409 price_changed.' }
 
     Spin:

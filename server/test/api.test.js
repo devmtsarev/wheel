@@ -111,9 +111,10 @@ test('API колеса', async (t) => {
     assert.equal(again.status, 409);
   });
 
-  await t.test('срок подтверждения истёк: commit → 409 spin_expired, платформе уходит spin.expired', async () => {
+  await t.test('срок подтверждения истёк: commit → 409 spin_expired, платформе уходит spin.expired', async t => {
     const r = await call('POST', '/v1/spins', { wheel_id: wheel.id, viewer_id: 'slow', client_seed: 'seed-slow-1' });
-    app.store.spins.get(r.body.id).expires_at = new Date(Date.now() - 1000).toISOString();
+    const expired = Date.parse(r.body.expires_at) + 1000;
+    t.mock.method(Date,'now',() => expired);
     const c = await call('POST', `/v1/spins/${r.body.id}/commit`, { paid_amount: 50 });
     assert.equal(c.status, 409);
     assert.equal(c.body.code, 'spin_expired');

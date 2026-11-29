@@ -9,13 +9,15 @@ function admissionCheck(store, wheel, now = Date.now()) {
   const stream = store.streamOf(modelId);
   const pending = store.pendingQueue(modelId);
   const limit = stream.queue_limit ?? 5;
-  if (pending.length >= limit) return { ok: false, reason: 'queue_full', retry_after_s: 60 };
+  const reserved = [...store.spins.values()].filter(s => s.model_id === modelId && s.status === 'requested');
+  if (pending.length + reserved.length >= limit) return { ok: false, reason: 'queue_full', retry_after_s: 60 };
   if (stream.live && stream.ends_at) {
     const leftS = (new Date(stream.ends_at).getTime() - now) / 1000;
     const queueS = pending.reduce((s, q) => s + (q.duration_s || 60), 0);
     const worstS = Math.max(...wheel.items.map((it) => it.duration_s || 60));
     const bufferS = stream.buffer_s ?? 60;
-    if (leftS < queueS + worstS + bufferS) return { ok: false, reason: 'stream_ending', retry_after_s: null };
+    const reservedS = reserved.reduce((sum,s) => sum + Math.max(...store.wheels.get(s.wheel_id).items.map(i => i.duration_s || 60)),0);
+    if (leftS < queueS + reservedS + worstS + bufferS) return { ok: false, reason: 'stream_ending', retry_after_s: null };
   }
   return { ok: true };
 }

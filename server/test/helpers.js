@@ -32,11 +32,14 @@ function memoryTransport() {
   };
 }
 
-async function startApp() {
+async function startApp(options = {}) {
   const tp = memoryTransport();
-  const app = createApp({ platforms: { [KEY]: { ...PLATFORM } }, transport: tp.transport.bind(tp), log: () => {} });
-  await new Promise((r) => app.server.listen(0, r));
-  const base = `http://localhost:${app.server.address().port}`;
+  const app = createApp({ platforms: { [KEY]: { ...PLATFORM } }, transport: tp.transport.bind(tp), log: () => {}, ...options });
+  let base;
+  if (process.env.WHEEL_TEST_IN_PROCESS !== '1') {
+    await new Promise((resolve,reject) => { app.server.once('error',reject); app.server.listen(0,'127.0.0.1',resolve); });
+    base = `http://127.0.0.1:${app.server.address().port}`;
+  }
   let n = 0;
   async function call(method, path, body, { idem, auth = true, headers = {} } = {}) {
     const raw = body === undefined ? '' : JSON.stringify(body);
@@ -49,11 +52,28 @@ async function startApp() {
       if (method === 'POST') h['idempotency-key'] = idem || `t${++n}`;
     } else if (typeof auth === 'string') {
       h.authorization = `Bearer ${auth}`; // widget_token
+      if (method === 'POST') h['idempotency-key'] = idem || `widget-${++n}`;
     }
+    if (!base) return streamCall(app.server,method,path,h,raw);
     const res = await fetch(base + path, { method, headers: h, body: raw || undefined });
     return { status: res.status, body: await res.json().catch(() => ({})) };
   }
   return { app, base, call, tp, PLATFORM, KEY };
 }
 
-module.exports = { startApp, MENU, PLATFORM, KEY };
+function streamCall(server,method,path,headers,raw) {
+  return new Promise((resolve,reject) => {
+      const {duplexPair} = require('node:stream');
+      const [client, peer] = duplexPair();
+      const req = require('node:http').request({method, path, headers, createConnection() {
+        server.emit('connection',peer); return client;
+      }}, res => {
+        let data = '';
+        res.on('data',chunk => { data += chunk; });
+        res.on('end',() => resolve({status:res.statusCode,body:data ? JSON.parse(data) : null}));
+      });
+      req.on('error',reject); req.end(raw || undefined);
+    });
+}
+
+module.exports = { streamCall, startApp, MENU, PLATFORM, KEY };

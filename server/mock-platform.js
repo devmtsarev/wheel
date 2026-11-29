@@ -12,16 +12,43 @@ const PLATFORM = CONFIG.platforms[PLATFORM_KEY];
 const VENDOR = process.env.VENDOR_URL || `http://localhost:${CONFIG.port}`;
 const PORT = Number(process.env.PORT || new URL(PLATFORM.webhook_url).port || 8081);
 
-const balances = new Map(); // viewer_id → tokens
-const charged = new Map();  // spin_id → списанная сумма, пока вендор не подтвердил розыгрыш
-const seen = new Set();     // event_id — дедупликация повторов
-const bal = (v) => balances.get(v) ?? (balances.set(v, 1000), 1000);
-function refund(spinId, viewerId) {
-  const amt = charged.get(spinId);
-  if (amt == null) return;
-  charged.delete(spinId);
-  balances.set(viewerId, bal(viewerId) + amt);
-  console.log(`[platform] вращение ${spinId} не подтверждено вовремя, возврат ${amt}`);
+const {openJournal} = require('./src/journal.js');
+const walletPath = process.env.WHEEL_WALLET_DB || (require.main === module ? require('node:path').join(__dirname,'mock-wallet.sqlite') : ':memory:');
+const wallet = openJournal(walletPath, {balances:new Map(), payments:new Map()});
+function finish(spinId, status) {
+  wallet.write(({balances,payments}) => {
+    const payment = payments.get(spinId);
+    if (!payment) {
+      payments.set(spinId,{status}); // Expiry can arrive before the original request.
+      return;
+    }
+    if (payment.status !== 'held') return;
+    if (status === 'refunded') balances.set(payment.viewer, balances.get(payment.viewer) + payment.amount);
+    payment.status = status;
+  });
+}
+async function handleEvent(ev) {
+  if (ev.type === 'spin.expired') { finish(ev.spin_id,'refunded'); return; }
+  if (ev.type !== 'spin.requested') return;
+  const payment = wallet.write(({balances,payments}) => {
+    if (payments.has(ev.spin_id)) return payments.get(ev.spin_id);
+    const balance = balances.get(ev.viewer_id) ?? 1000;
+    const allow = Date.now() < Date.parse(ev.expires_at) && Number.isSafeInteger(ev.price) && ev.price >= 0 && balance >= ev.price;
+    const entry = {status:allow ? 'held' : 'declined',viewer:ev.viewer_id,amount:ev.price};
+    if (allow) balances.set(ev.viewer_id,balance-ev.price);
+    payments.set(ev.spin_id,entry);
+    return entry;
+  });
+  if (payment.status === 'settled' || payment.status === 'refunded') return;
+  const decline = payment.status === 'declined';
+  const path = '/v1/spins/' + ev.spin_id + (decline ? '/cancel' : '/commit');
+  const response = await vendor('POST',path,decline ? {message:'Оплата отклонена'} : {paid_amount:payment.amount});
+  if (response.status === 200) { if (!decline) finish(ev.spin_id,'settled'); return; }
+  // A lost commit reply can mean the draw succeeded. Only a terminal status authorizes a refund.
+  const current = await vendor('GET','/v1/spins/' + ev.spin_id);
+  if (current.status === 200 && current.body.status === 'committed') finish(ev.spin_id,'settled');
+  else if (current.status === 200 && ['expired','cancelled'].includes(current.body.status)) finish(ev.spin_id,'refunded');
+  else throw new Error('Confirmation pending');
 }
 
 async function vendor(method, path, body) {
@@ -32,9 +59,9 @@ async function vendor(method, path, body) {
     headers: {
       authorization: `Bearer ${PLATFORM_KEY}`, 'content-type': 'application/json',
       'x-wheel-timestamp': timestamp, 'x-wheel-signature': signature,
-      ...(method === 'POST' ? { 'idempotency-key': `mock_${path}_${Date.now()}_${Math.random()}` } : {}),
+      ...(method === 'POST' ? { 'idempotency-key': `mock_${path}` } : {}),
     },
-    body: raw || undefined,
+    body: raw || undefined, signal:AbortSignal.timeout(4000),
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
@@ -64,36 +91,16 @@ const server = http.createServer((req, res) => {
     });
     if (!v.ok) { res.writeHead(401); return res.end(); }
 
-    const ev = JSON.parse(raw);
-    if (seen.has(ev.event_id)) { res.writeHead(200); return res.end('{"ok":true,"dup":true}'); }
-    seen.add(ev.event_id);
-
-    res.writeHead(200); res.end('{"ok":true}');
-
-    if (ev.type === 'spin.requested') {
-      // правила платформы: баланс, лимиты, акции. Здесь только баланс.
-      if (bal(ev.viewer_id) < ev.price) {
-        const r = await vendor('POST', `/v1/spins/${ev.spin_id}/cancel`, { message: 'Недостаточно токенов' });
-        return console.log(`[platform] отказ ${ev.viewer_id}: мало токенов → cancel ${r.status}`);
-      }
-      const paid = ev.price;
-      balances.set(ev.viewer_id, bal(ev.viewer_id) - paid);
-      charged.set(ev.spin_id, paid);
-      console.log(`[platform] списано ${paid} у ${ev.viewer_id} (spin ${ev.spin_id})`);
-      const r = await vendor('POST', `/v1/spins/${ev.spin_id}/commit`, { paid_amount: paid });
-      if (r.status === 200) {
-        charged.delete(ev.spin_id);
-        return console.log(`[platform] commit → приз: ${r.body.result.item_name}`);
-      }
-      if (r.body.code === 'spin_expired') refund(ev.spin_id, ev.viewer_id);
-      return console.log(`[platform] commit → ${r.status} ${r.body.code}`);
+    try {
+      await handleEvent(JSON.parse(raw));
+      res.writeHead(200); res.end('{"ok":true}');
+    } catch {
+      res.writeHead(503); res.end(); // Retry the same event, including after restart.
     }
-    if (ev.type === 'spin.expired') refund(ev.spin_id, ev.viewer_id);
-    if (ev.type === 'spin.result') console.log(`[platform] в ленту чата: ${ev.viewer_id} выиграл «${ev.result.item_name}»`);
   });
 });
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`мок платформы на :${PORT}, балансы по 1000 токенов`));
 }
-module.exports = { server, balances };
+module.exports = {server, get balances() { return wallet.read().balances; }};

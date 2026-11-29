@@ -1,3 +1,4 @@
+import {spinSound} from './spin-sound.js';
 // Original demo widget, with adapter lifecycle and overlay integration fixes.
 import '../shared/host-theme.js';
 import {hex,sha256Hex,rollPpm,pickIndex} from '../shared/fairness.js';
@@ -75,13 +76,15 @@ td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
 .wallet-summary{width:max-content;max-width:100%;margin:10px auto 0;padding:7px 13px;border-radius:20px;background:var(--panel);color:var(--ink);font-size:12px;text-align:center}.details-open .wallet-summary{display:none}.details-open .stage,.details-open .msg{display:none}.details-open .info{margin:0 0 12px}.funding{display:block;margin:10px auto;background:var(--accent);color:var(--accent-ink)}.funding:hover,.funding:focus-visible{background:var(--accent);color:var(--accent-ink);border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.funding[hidden]{display:none}.extra[hidden]{display:none}.extra{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}
 .info{display:block;margin:14px auto 0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:30px;padding:9px 17px;font:500 12px system-ui;cursor:pointer}.info:focus-visible{outline:3px solid var(--gold)}
 .msg:empty{display:none}.msg{border-radius:10px;text-align:center;background:var(--panel);padding:8px;font-size:12px}.spin .spin-label{font-size:11px;letter-spacing:0;font-weight:600}.spin .unit{font-size:11px;font-weight:500}.spin{border-width:3px}.spin .price{font-weight:600}
+[hidden]{display:none!important}
+.controls {display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px}.controls .info{margin:0}.btn[hidden]{display:none}.pointer{transform-origin:50% 0}.stage.turning canvas{filter:drop-shadow(0 2px 9px var(--accent))}.card .next{margin-top:8px}.res:not([hidden]) .card{animation:wheel-result .22s ease-out}@keyframes wheel-result{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.res:not([hidden]) .card{animation:none}}
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
 `;
 
 class PrizeWheel {
   constructor(host, { server, theme = 'night', viewerId }) {
     this.host = host; this.server = server; this.viewerId = viewerId;
-    this.R = Math.random() * Math.PI * 2; this.busy = false; if (this.el) this.el.reveal.disabled = false; this.state = null; this.lastReq = null;
+    this.R = Math.random() * Math.PI * 2; this.busy = false; this.state = null; this.queued = false; this.sound = spinSound();
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.root = host.attachShadow({ mode: 'open' });
     this.root.innerHTML = `
@@ -96,7 +99,7 @@ class PrizeWheel {
         <div class="wallet-summary" aria-live="polite">Баланс: <strong class="visible-balance">…</strong></div>
         <div class="msg" role="status" aria-live="polite"></div>
         <button class="funding btn" hidden>Получить токены · демо +200</button>
-        <button class="info" aria-expanded="false" aria-controls="wheel-details">ⓘ Детали</button>
+        <div class="controls"><button type="button" class="sound btn" aria-label="Звук"></button><button class="info" aria-expanded="false" aria-controls="wheel-details">ⓘ Детали</button></div>
         <div class="extra" id="wheel-details" hidden><p class="rules">Только впечатления, без денежных выигрышей. Возможен исход без приза. Секторы декоративные; точные шансы указаны ниже.</p>
         <div class="meta"><span>Баланс: <b class="bal">…</b></span><span>Потрачено за сессию: <b class="lim">…</b></span></div>
         <details class="odds"><summary>Шансы призов</summary>
@@ -116,6 +119,7 @@ class PrizeWheel {
           <div class="card" role="dialog" aria-label="Результат вращения">
             <h3>Выпало</h3><p class="prize"></p><div class="chips"></div>
             <button class="btn close" type="button">Закрыть</button>
+            <button class="btn next" type="button" hidden></button>
           </div>
         </div>
       </div>`;
@@ -125,7 +129,25 @@ class PrizeWheel {
       reveal: $('.reveal'), vlog: $('.vlog'), res: $('.res'), prize: $('.prize'), chips: $('.chips'), card: $('.card'), close: $('.close') };
     this.root.querySelector('.info').onclick=()=>this.setDetails(!this.detailsOpen);
     this.el.cseed.value = hex(crypto.getRandomValues(new Uint8Array(4)));
+    this.el.next = $('.next');
+    this.el.next.onclick = () => { if (this.queued && !this.busy) { this.closeResult(); return this.spin(); } };
+    const soundButton = $('.sound');
+    const showSound = () => {
+      soundButton.setAttribute('aria-pressed', String(!this.sound.muted));
+      soundButton.textContent = this.sound.muted ? 'Звук выкл.' : 'Звук вкл.';
+    };
+    showSound();
+    soundButton.onclick = () => { this.sound.toggle(); showSound(); };
     this.el.btn.addEventListener('click', () => this.spin());
+    this.cancelIntent = () => {
+      this.intent?.abort();
+      this.queued = false;
+      if (this.state) this.render();
+    };
+    window.addEventListener('offline', this.cancelIntent);
+    window.addEventListener('pagehide', this.cancelIntent);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.cancelIntent(); });
+    window.addEventListener('online', () => { if (this.state) this.render(); });
     this.root.querySelector('.funding').onclick=()=>this.emit('wallet.request',{});
     this.el.close.addEventListener('click', () => this.closeResult());
     this.el.reveal.addEventListener('click', () => this.revealAndVerify());
@@ -158,7 +180,12 @@ class PrizeWheel {
   setTheme(t) { this.sectorPalette=t.sectors||null; Object.entries(t).filter(([k])=>k!=='sectors').forEach(([k, v]) => this.host.style.setProperty('--' + k, v)); if(this.state)this.renderOdds(); this.draw(); }
   sectorColor(item,index) { return this.sectorPalette ? this.sectorPalette[index % this.sectorPalette.length] : item.color; }
   async refresh(rebuild = false) {
-    this.state = await this.server.getState();
+    const request = Symbol();
+    this.latestRefresh = request;
+    const state = await this.server.getState();
+    if (this.latestRefresh !== request) return;
+    this.state = state;
+    this.viewerId = state.viewerId ?? this.viewerId;
     this.renderOdds();
     this.render(); this.resize();
   }
@@ -177,21 +204,32 @@ class PrizeWheel {
   }
   render() {
     const s = this.state, b = this.el;
+    this.root.querySelector('.wallet-summary').hidden = s.balance == null;
+    this.root.querySelector('.meta').hidden = s.balance == null;
     b.bal.textContent = tk(s.balance);
     this.root.querySelector('.visible-balance').textContent=tk(s.balance);
     b.lim.textContent = tk(s.spent);
-    b.price.textContent = s.price;
+    b.price.textContent = s.pending && !this.busy ? '↻' : s.price;
+    this.root.querySelector('.unit').hidden = !!s.pending && !this.busy;
     b.btn.setAttribute('aria-label', `Крутить колесо за ${tk(s.price)}`);
-    b.commit.textContent = s.epoch.commit;
-    b.nonce.textContent = s.epoch.nextNonce;
-    let msg = '', off = this.busy || this.verifying;
-    if (!s.available) { msg = 'Ведущий приостановил вращения.'; off = true; }
-    else if (s.balance < s.price) { msg = 'Недостаточно токенов. Получите токены, чтобы продолжить.'; off = true; }
-    if (!this.busy && msg) b.msg.textContent = msg;
+    b.commit.textContent = s.epoch?.commit ?? '';
+    b.nonce.textContent = s.epoch?.nextNonce ?? '';
+    let msg = '', off = this.verifying || this.queued;
+    const online = navigator.onLine !== false;
+    b.next.hidden = !this.queued || this.busy || !online || !s.available || (s.balance != null && s.balance < s.price);
+    b.next.textContent = 'Крутить ещё за ' + tk(s.price);
+    this.root.querySelector('.spin-label').textContent = this.busy ? (this.queued ? 'В ОЧЕРЕДИ' : 'В ОЧЕРЕДЬ') : (s.pending ? 'ПРОВЕРИТЬ' : 'КРУТИТЬ');
+    if (s.pending) b.btn.setAttribute('aria-label','Проверить предыдущее вращение');
+    if (this.busy) b.btn.setAttribute('aria-label', 'Добавить следующее вращение для подтверждения');
+    if (!online) { msg = 'Нет связи. Новые вращения приостановлены.'; off = true; }
+    else if (s.pending) { msg = 'Проверьте статус предыдущего вращения.'; }
+    else if (!s.available) { msg = 'Ведущий приостановил вращения.'; off = true; }
+    else if (s.balance != null && s.balance < s.price) { msg = 'Недостаточно токенов. Получите токены, чтобы продолжить.'; off = true; }
+    if ((!online || !this.busy) && msg) b.msg.textContent = msg;
     else if (!this.busy && !this.keepMsg) b.msg.textContent = '';
     b.btn.classList.toggle('busy', this.busy);
     b.btn.disabled = off;
-    this.root.querySelector('.funding').hidden = s.balance >= s.price || this.busy || !s.available;
+    this.root.querySelector('.funding').hidden = s.balance == null || s.balance >= s.price || this.busy || !s.available;
     document.dispatchEvent(new CustomEvent('wheel-state', { detail: s }));
   }
   resize() {
@@ -214,7 +252,9 @@ class PrizeWheel {
     ctx.lineWidth = 1; ctx.strokeStyle = v('--line'); ctx.stroke();
     for (let i = 0; i < n; i++) {
       const a0 = this.R + i * a - Math.PI / 2, a1 = a0 + a;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath();
+      const peg = r + 4;
+      ctx.fillStyle = v('--gold'); ctx.beginPath(); ctx.arc(cx+peg*Math.cos(a0),cy+peg*Math.sin(a0),2,0,2*Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a0,a1); ctx.closePath();
       const sectorColor=this.sectorColor(items[i],i); ctx.fillStyle = sectorColor; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = v('--bg'); ctx.stroke();
       // Reserve the center button and rim; wrap phrases inside each sector.
@@ -228,6 +268,12 @@ class PrizeWheel {
       lines.forEach((line,j)=>ctx.fillText(line,0,(j-(lines.length-1)/2)*(font+3)));
       ctx.restore();
     }
+    const sheen = ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r);
+    sheen.addColorStop(0,'rgba(255,255,255,.45)');
+    sheen.addColorStop(.45,'rgba(255,255,255,0)');
+    sheen.addColorStop(1,'rgba(0,0,0,.24)');
+    ctx.beginPath(); ctx.arc(cx,cy,r-2,0,2*Math.PI);
+    ctx.lineWidth=4; ctx.strokeStyle=sheen; ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, r * 0.17, 0, Math.PI * 2); ctx.fillStyle = v('--panel'); ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = v('--accent'); ctx.stroke();
   }
@@ -239,14 +285,26 @@ class PrizeWheel {
       const target = ((((-(idx + 0.5) * a + jitter) % TAU) + TAU) % TAU);
       const cur = ((this.R % TAU) + TAU) % TAU;
       const delta = ((target - cur + TAU) % TAU) + TAU * (5 + Math.floor(Math.random() * 2));
-      const start = this.R, dur = this.reduced ? 0 : 3200, t0 = performance.now();
-      let lastTick = Math.floor(start / a);
+      if (this.reduced) { this.R = target; this.draw(); resolve(); return; }
+      this.el.stage.classList.add('turning');
+      const pointer = this.root.querySelector('.pointer');
+      const start = this.R, dur = 3200, t0 = performance.now();
+      let lastTick = Math.floor(start / a), lastSound = -Infinity;
       const step = (now) => {
-        const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - t, 4);
-        this.R = start + delta * e; this.draw();
-        const tick = Math.floor(this.R / a);
-        if (tick !== lastTick) { lastTick = tick; if (!this.reduced && navigator.vibrate) navigator.vibrate(6); }
-        t < 1 ? requestAnimationFrame(step) : resolve();
+        try {
+          const t = Math.min(1, (now - t0) / dur);
+          const eased = 1 - (1 - t) ** 4 * (1 + 4 * t);
+          this.R = start + delta * eased;
+          this.draw();
+          const tick = Math.floor(this.R / a);
+          if (tick !== lastTick && !document.hidden) {
+            if (now - lastSound >= 40) { this.sound.tick(); lastSound = now; }
+            pointer.animate?.([{rotate:'-12deg'}, {rotate:'0deg'}], {duration:85});
+          }
+          lastTick = tick;
+          if (t < 1) requestAnimationFrame(step);
+          else resolve();
+        } catch { resolve(); } // Presentation failure must still reveal the recorded receipt.
       };
       requestAnimationFrame(step);
     });
@@ -254,26 +312,47 @@ class PrizeWheel {
 
   // ---- вращение ----
   async spin() {
-    if (this.busy || this.verifying || !this.state) return;
-    this.busy = true; this.el.reveal.disabled = true; this.keepMsg = false; this.closeResult();
-    this.el.btn.classList.add('busy'); this.el.btn.disabled = true; this.el.msg.textContent = 'Списываем токены…';
-    const req = { version:this.state.version, key: uid(), clientSeed: this.el.cseed.value.trim() || 'anon', viewerId: this.viewerId };
-    this.lastReq = req;
+    if (!this.state || this.verifying || document.hidden || navigator.onLine === false) return;
+    if (this.busy) {
+      if (!this.queued) {
+        this.queued = true; this.render();
+        this.el.msg.textContent = 'Следующее вращение потребует подтверждения.';
+      }
+      return;
+    }
+    if (!this.el.res.hidden || (!this.state.pending && (!this.state.available || (this.state.balance != null && this.state.balance < this.state.price)))) return;
+    this.busy = true; this.queued = false; this.keepMsg = false;
+    this.el.reveal.disabled = true;
+    const intent = new AbortController();
+    this.intent = intent;
+    this.sound.unlock();
+    this.render(); this.el.msg.textContent = 'Проверяем связь…';
+    const req = { version:this.state.version, price:this.state.price, viewerNonce:this.state.viewerNonce, configHash:this.state.configHash, checkOnly:this.state.pending, epoch:this.state.epoch?.id, nonce:this.state.epoch?.nextNonce, key:uid(),
+      clientSeed:this.el.cseed.value.trim() || 'anon', viewerId:this.viewerId, signal:intent.signal };
     this.emit('spin.requested', { key: req.key, viewerId: this.viewerId });
     let res;
+    const timeout = setTimeout(() => intent.abort(), 6000);
     try {
       res = await this.server.spin(req);
     } catch (e) {
-      const texts = { WHEEL_UPDATED:'Колесо обновилось. Проверьте новые условия. Токены не списаны.', INSUFFICIENT_FUNDS: 'Не хватает токенов.',
+      const texts = { price_changed:'Цена изменилась. Проверьте условия.', wheel_updated:'Условия изменились. Проверьте колесо.', intent_expired:'Время запроса истекло. Подтвердите новую цену.', WHEEL_UPDATED:'Колесо обновилось. Проверьте новые условия. Токены не списаны.', INSUFFICIENT_FUNDS: 'Не хватает токенов.',
         JURISDICTION_BLOCKED: 'Ведущий приостановил вращения.', SPIN_IN_PROGRESS: 'Предыдущее вращение ещё идёт.' };
-      this.busy = false; if (this.el) this.el.reveal.disabled = false; this.el.msg.textContent = texts[e.code] || 'Ошибка. Токены не списаны, попробуйте ещё раз.';
-      this.keepMsg = true; await this.refresh(); return;
-    }
+      this.queued = false;
+      this.el.msg.textContent = this.server.pending ? 'Статус пока неизвестен. Проверьте предыдущее вращение.' :
+        e.code === 'INTENT_CLOSED' ? e.message : e.name === 'AbortError' || e.code === 'OFFLINE' ? 'Связь прервана. Вращение отменено до списания.' :
+        texts[e.code] || 'Проверьте результат в истории вращений.';
+      this.keepMsg = true;
+      try { await this.refresh(); } catch { this.state.pending = this.server.pending; }
+      this.busy = false; this.queued = false; this.el.reveal.disabled = false;
+      this.render(); return;
+    } finally { clearTimeout(timeout); if (this.intent === intent) this.intent = null; }
     if(res.items)this.state.items=res.items;
     const item = this.state.items[res.itemIndex];
     this.el.msg.textContent = 'Колесо крутится…';
     this.emit('spin.started', { spinId: res.id, viewerId: this.viewerId, price: res.price });
-    await this.animateTo(res.itemIndex);
+    await this.animateTo(res.itemIndex).catch(() => {});
+    this.el.stage.classList.remove('turning');
+    if (!document.hidden) this.sound.land(item.kind !== 'none');
     this.busy = false; if (this.el) this.el.reveal.disabled = false;
     this.showResult(item, res);
     // В продакшене сервер публикует «выпало» в чат с reveal_at = конец анимации, чтобы не спойлерить итог.
@@ -281,7 +360,7 @@ class PrizeWheel {
       item: { id: item.id, title: item.title, menu: item.menu, kind: item.kind },
       proof: { epochId: res.epochId, commit: res.commit, nonce: res.nonce, clientSeed: res.clientSeed } });
     this.keepMsg = false; this.el.msg.textContent = '';
-    await this.refresh();
+    try { await this.refresh(); } catch { this.queued = false; this.render(); }
   }
   showResult(item, res) {
     this.el.card.classList.toggle('jp', item.kind === 'jackpot');
@@ -290,7 +369,7 @@ class PrizeWheel {
     this.el.chips.innerHTML = `<span>Вы заплатили ${tk(res.price)}</span>`;
     this.el.res.hidden = false; this.el.close.focus();
   }
-  closeResult() { this.el.res.hidden = true; }
+  closeResult() { this.el.res.hidden = true; this.queued = false; if (this.state) this.render(); }
 
   // ---- provably fair ----
   async revealAndVerify() {
