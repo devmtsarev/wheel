@@ -9,11 +9,11 @@ gaps: [G8]
 depends: [UC-01, UC-10]
 ---
 Goal: see past spins and whether each prize was fulfilled.
-
-Not MVP.
 Trigger: viewer opens the history tab.
 Pre: widget holds a valid `widget_token`.
 Post: paged list of the viewer's spins with spin status and prize status.
+
+Not MVP.
 
 ## Main
 1. Viewer opens history in the widget. [prototype: last 5 spins, "queued/done/refunded"]
@@ -21,7 +21,7 @@ Post: paged list of the viewer's spins with spin status and prize status.
 3. Each row shows the spin status (requested = waiting for payment | committed | cancelled with the platform's message | expired = payment not confirmed), the paid amount, the prize status (pending|done|unfulfilled). Refunds are the platform's and not shown here. [gap: API exposes spin status, paid amount and cancel message, not prize status; G8]
 
 ## Exceptions
-- E1 (from step 2) Token expired: widget gets a new `widget_token` from the platform and retries. [spec]
+- E1 (from step 2) Token expired: widget gets a new `widget_token` from the platform and retries. [spec | gap: G8]
 
 ## Acceptance
 ```gherkin

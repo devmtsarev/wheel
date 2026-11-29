@@ -5,8 +5,8 @@ actor: model
 supporting: [platform, operator, viewer]
 mvp: yes
 status: tested+gap
-gaps: [G2, G3]
-questions: [Q1, Q7]
+gaps: [G2, G3, G12, G20]
+questions: [Q1, Q4, Q7]
 depends: [UC-01, UC-12]
 revisited: 2026-11-29
 ---
@@ -30,7 +30,7 @@ stateDiagram-v2
 2. Platform shows the queue to the model on its stream screen from `GET /models/{id}/queue`. [server; the screen is the platform's]
 3. Model performs the prize on stream. [outside the system]
 4. Platform marks it done: `POST /queue/{id}/complete`; slot freed; audit `queue.done`. Who presses the button on the platform side is the platform's choice (Q1). [tested: T:150]
-5. Every status change sends webhook `prize.updated` {queue_item_id, spin_id, status, reason?} to the platform and WS `prize.updated` to the winner's widget: "performed" or "not performed, contact platform support". [gap: G2]
+5. Every status change sends webhook `prize.updated` {queue_item_id, spin_id, status, reason?} to the platform and WS `prize.updated` to the winner's widget: "performed" or "not performed, contact platform support". [gap: G2; widget screen, G20]
 
 ## Alternatives
 - A1 (from step 3) Out of order: any queued item can be marked done. [server]
@@ -38,7 +38,7 @@ stateDiagram-v2
 
 ## Exceptions
 - E1 (from step 3) Model won't perform (viewer left, abusive, item removed): platform calls `POST /queue/{id}/unfulfilled` {reason}; slot freed; no money moves; any refund is the platform's own. [gap: G2]
-- E2 (from step 3) Stream offline: on `live: false` sales stop at once (`model_offline`); pending prizes stay `pending` for a grace period (platform setting, placeholder 10 min). If the stream is still offline when it ends, every `pending` prize becomes `unfulfilled` and the queue starts empty next stream. Today prizes stay `pending` forever and occupy the queue. [gap: G3]
+- E2 (from step 3) Stream offline: on `live: false` sales stop at once (`model_offline`); pending prizes stay `pending` for a grace period (platform setting, placeholder 10 min; no deferral beyond it, Q4). If the stream is still offline when the grace period ends, every `pending` prize becomes `unfulfilled` and the queue starts empty next stream. Today prizes stay `pending` forever and occupy the queue. [gap: G3]
 - E3 (from step 4) Already final: `complete` or `unfulfilled` on a `done`/`unfulfilled` prize → 409, status unchanged. Repeating the same call is idempotent (200, same status). [gap: G2]
 - E4 (from step 4) Viewer disputes "done": platform's business (UC-07, not MVP).
 

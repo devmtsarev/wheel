@@ -4,8 +4,8 @@ title: Verify a spin's fairness
 actor: viewer
 supporting: [operator]
 mvp: partial
-status: tested
-gaps: [G12]
+status: tested+gap
+gaps: [G12, G20]
 depends: [UC-01]
 revisited: 2026-11-29
 ---
@@ -26,7 +26,7 @@ MVP: the fairness endpoint only (done). The check screen in the widget (steps 1,
 - A1 (from step 1) Independent check: viewer copies the data and recomputes with any HMAC-SHA256 tool. [server: fairness response includes the formula; fair.js verify]
 
 ## Exceptions
-- E1 (from step 3) A check fails: widget names the failed check and offers platform support with the spin id. [gap, not MVP]
+- E1 (from step 3) A check fails: widget names the failed check and offers platform support with the spin id. [gap: check screen in the production widget, G20; not MVP]
 
 ## Acceptance
 ```gherkin

@@ -5,7 +5,7 @@ actor: operator
 supporting: [viewer, vendor]
 mvp: no
 status: tested+gap
-gaps: [G4, G5]
+gaps: [G2, G4, G5]
 questions: [Q7]
 depends: [UC-02, UC-10]
 ---
@@ -14,7 +14,7 @@ Trigger: viewer complains to platform support.
 Pre: viewer id known.
 Post: viewer gets an answer backed by data; decision in the audit log, visible to the vendor.
 
-Not MVP. Disputes and refunds are the platform's business; the vendor supplies fairness data (UC-02) and prize status (UC-10).
+Not MVP. Disputes and refunds are the platform's business (Q7: the platform is liable to the viewer); the vendor supplies fairness data (UC-02) and prize status (UC-10). Support works in the platform's tools; the Control Panel (G5) comes later.
 
 ## Main ("the draw was unfair")
 1. Operator finds the spin: `GET /spins?viewer_id=`. [server; no pagination]
@@ -27,7 +27,7 @@ Not MVP. Disputes and refunds are the platform's business; the vendor supplies f
 - A2 (from step 2) "Charged but no spin": spin is `cancelled` or `expired`, so the vendor recorded no payment; the platform refunds what it charged on its side. [tested: T:103, T:114]
 
 ## Exceptions
-- E1 (from step 2) A fairness check fails: escalate to the vendor with spin id; the platform decides on the viewer's tokens. [gap]
+- E1 (from step 2) A fairness check fails: escalate to the vendor with spin id; the platform decides on the viewer's tokens. [gap: process with the platform; audit G4]
 
 ## Acceptance
 ```gherkin

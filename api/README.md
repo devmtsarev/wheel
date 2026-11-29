@@ -110,7 +110,8 @@
 `price_changed`, `queue_full`, `stream_ending`, `wheel_inactive`, `validation_failed`,
 `spin_not_requested`, `spin_expired`, `rate_limited`, `not_found`. Текст `message` может меняться, коды — нет.
 
-## Что дальше
+## Реализация
 
-Шаг 4 — реализация: Node.js-сервис, цены считает тот же `../calc/model.js`, что документ,
-калькулятор и тесты.
+Сервер — в [`../server/`](../server/README.md); цены считает тот же `../calc/model.js`, что документ,
+калькулятор и тесты. Где контракт и сервер ещё расходятся с решениями по MVP — пробелы в
+[`../specs/gaps.md`](../specs/gaps.md).

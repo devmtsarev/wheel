@@ -5,8 +5,8 @@ actor: operator
 supporting: [platform, vendor]
 mvp: yes
 status: tested+gap
-gaps: [G12]
-questions: [Q8]
+gaps: [G5, G12]
+questions: [Q2, Q8]
 depends: [UC-11]
 revisited: 2026-11-29
 ---
@@ -15,7 +15,7 @@ Trigger: a new model joins, or the model's menu changes.
 Pre: platform connected (UC-11).
 Post: new active version with its own `content_hash`; previous version `retired`.
 
-MVP: API only. The platform backend calls `POST /wheels` from its own config file or admin tool. Control Panel is not MVP (G5).
+MVP: API only. The platform backend calls `POST /wheels` from its own config file or admin tool. Control Panel is not MVP (G5), so the config-file-vs-panel question is moot (Q2).
 
 ## Main
 1. Platform backend selects the model by `model_id`. [tested: T:25]
@@ -55,7 +55,7 @@ Scenario: Main. Platform default empty sector
   When the platform saves a wheel without z
   Then the empty sector has 200000 ppm
 
-@UC-04 @A1 @gap
+@UC-04 @A1 @server
 Scenario: A1. Requested spin keeps its version
   Given a spin requested on version A
   When version B becomes active and the platform commits the spin
