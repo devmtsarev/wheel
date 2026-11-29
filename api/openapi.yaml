@@ -356,7 +356,7 @@ paths:
       tags: [queue]
       operationId: getQueue
       summary: Очередь призов модели
-      description: 'Для панели модели: список невыполненных призов по порядку, текущая цена, пауза.'
+      description: 'Для экрана эфира на стороне платформы: список невыполненных призов по порядку, текущая цена, пауза. У модели своего интерфейса нет.'
       parameters: [ { $ref: '#/components/parameters/ModelId' } ]
       responses:
         '200':
@@ -371,7 +371,7 @@ paths:
       tags: [queue]
       operationId: completeQueueItem
       summary: Отметить приз выполненным
-      description: Жмёт модель в панели. Снимает приз из очереди и пишет отметку в аудит-журнал.
+      description: Вызывает платформа, когда модель выполнила приз; кто нажимает кнопку на её стороне, решает платформа. Снимает приз из очереди и пишет отметку в аудит-журнал.
       parameters:
         - { name: item_id, in: path, required: true, schema: { type: string } }
         - $ref: '#/components/parameters/IdempotencyKey'

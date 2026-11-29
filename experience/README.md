@@ -39,14 +39,14 @@ The default player surface is transparent, with a wheel, priced spin action and 
 
 ## Production integration boundary
 
-Replace the store adapter with an authenticated API, not a client-side secret:
+The production viewer widget is MVP and is built from `embed/` and `player/` (gap G20 in `specs/gaps.md`). The contract is `api/`: the platform charges, then confirms the spin with the amount it charged. The prototype's wallet, refunds and price formula do not carry over:
 
-1. Company backend exchanges an authenticated viewer session for a short-lived, company/stream-scoped wheel session. Never put credentials in the embed script or URL.
-2. Server owns immutable wheel versions, randomness, nonce/commit records, balance checks, session limits and idempotent spin creation. Atomically reserve/charge funds through the company wallet adapter and record the outcome; reconcile failures.
-3. Stream-scoped staff sessions authorize pause and fulfilment. Management sessions authorize tenant-wide reporting and configuration. Enforce permissions server-side on every operation.
-4. Stream events reach the appropriate player/operator through a server event channel. Signed, retried webhooks notify the company of outcomes, fulfilment and refunds. Browser `wheel:spin` events are presentation hints only.
-5. Host an HTTPS widget origin with an explicit company allowlist for framing, CORS and postMessage. Third-party storage must not be required for identity or payment. Configure content security policy and iframe policies for the actual host.
-6. Persist money in integer minor units with an explicit currency, separately from tokens. Track refunds and promotions as ledger entries. Report gross/net separately; neither is profit.
+1. The platform backend issues a short-lived `widget_token` per viewer (`model_id`, `viewer_id`, optional `display_name`). Never put credentials in the embed script or URL.
+2. The server owns wheel versions, chances, price, randomness, admission and idempotent spin creation. It never sees balances, limits or promotions: the platform charges in its own wallet and confirms the spin with the amount it charged, or cancels it with a message for the viewer.
+3. The vendor does not refund. Refunds, promotions and complaints are the platform's, in its own wallet. A prize the model will not perform is closed as `unfulfilled`.
+4. Stream events reach the widget over the server's WebSocket. Signed, retried webhooks notify the platform. Browser `wheel:spin` events are presentation hints only.
+5. Host an HTTPS widget origin with an explicit platform allowlist for framing, CORS and postMessage. Third-party storage must not be required for identity or payment. Configure content security policy and iframe policies for the actual host.
+6. Operator and management screens become the Platform Control Panel, which is not in MVP (G5).
 
 Management can be hosted separately once API authentication replaces shared local storage. In this prototype its separate route uses the same origin to demonstrate synchronization. Operator overlay must be placed in a private streaming workspace and excluded from broadcast capture.
 

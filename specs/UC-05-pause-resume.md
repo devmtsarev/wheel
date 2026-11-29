@@ -17,9 +17,9 @@ Not MVP. The workaround (A1) stays for the pilot.
 
 ## Main
 1. Operator presses "Pause" for the model in the panel. [gap: G5, G7; prototype has the button]
-2. Admission refuses new spins: 409 {reason: paused}; widgets get WS `wheel.paused`. [gap: `paused` exists in AdmissionError.reason, no method or logic]
+2. Admission refuses new spins: 409 {reason: paused}; widgets get WS `wheel.paused`. [gap: `paused` exists in AdmissionError.reason, no method or logic; G7]
 3. Queued prizes stay and can still be fulfilled. [prototype]
-4. Operator presses "Resume"; widgets get WS `wheel.resumed`. [gap]
+4. Operator presses "Resume"; widgets get WS `wheel.resumed`. [gap: G7]
 
 ## Alternatives
 - A1 (from step 1) Workaround today: `PATCH /wheels/{id}` status retired, then active; viewers see `wheel_inactive`. [server]

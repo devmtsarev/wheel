@@ -9,20 +9,20 @@ gaps: [G5, G14]
 depends: [UC-14]
 ---
 Goal: see revenue, prize frequency, win rate, unfulfilled prizes and the vendor fee for a period.
-
-Not MVP. The settlement export (UC-14) is the only report in MVP.
 Trigger: weekly review, settlement date.
 Pre: spins exist for the period.
 Post: dashboard and CSV export that match the settlement report (UC-14).
 
+Not MVP. The settlement export (UC-14) is the only report in MVP.
+
 ## Main
-1. Operator selects period and model in the panel. [prototype: experience/manage/]
+1. Operator selects period and model in the panel. [prototype: experience/manage/ | gap: G5]
 2. Panel shows spins, total at spin price, total actually paid (as reported by the platform), discounts as the difference, unfulfilled prizes, prize frequency vs configured chances, value win rate, jackpots. [prototype: totals at price only]
-3. Panel shows the vendor fee and, after the pilot, uplift vs a control group. [gap]
+3. Panel shows the vendor fee and, after the pilot, uplift vs a control group. [gap: G5, G14]
 4. Operator exports CSV. [prototype]
 
 ## Exceptions
-- E1 (from step 2) Large period: `GET /spins` returns one unpaged list, no aggregates (G14). [gap]
+- E1 (from step 2) Large period: `GET /spins` returns one unpaged list, no aggregates. [gap: G14]
 
 ## Acceptance
 ```gherkin

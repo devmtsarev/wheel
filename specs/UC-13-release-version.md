@@ -5,7 +5,7 @@ actor: vendor
 supporting: [operator, platform]
 mvp: yes
 status: tested+gap
-gaps: [G10]
+gaps: [G10, G17, G20, G21]
 questions: [Q8]
 depends: [UC-04]
 revisited: 2026-11-29
@@ -22,9 +22,9 @@ Post: new versions active; old spins keep their version, proof and paid amount; 
 
 ## Alternatives
 - A1 (from step 2) A/B experiment (MVP). Purpose: demand vs wheel parameters (A vs B) and cannibalisation (wheel vs control), per `docs/model.md` "Что должен измерить пилот". [gap: G10]
-  1. Vendor creates an experiment for the platform: period (2–4 weeks), salt, arms with shares: A {k, z}, B {k, z}, control (no wheel).
-  2. Each model is assigned to an arm by hash(salt, `model_id`) and stays there for the whole period. Everyone in a room sees the same wheel: no personalisation, nothing different in the shared chat.
-  3. A and B models: the server builds the wheel from the model's menu (UC-04) with the arm's k and z. Control models: no wheel; the public wheel endpoint says so and the widget hides itself; spin requests are refused with `wheel_inactive`.
+  1. Vendor creates an experiment for the platform: period (2–4 weeks), salt, arms with shares: A {k, z}, B {k, z}, control (no wheel). Arm parameters are the vendor's starting sets; the platform agrees to the k values (Q8).
+  2. Each model is assigned to an arm by hash(salt, `model_id`) and stays there for the whole period. Everyone in a room sees the same wheel: no personalisation, nothing different in the shared chat. Not per viewer and not per day. Dynamic price stays off so each arm keeps its price (G21).
+  3. A and B models: the server builds the wheel from the model's menu (UC-04) with the arm's k and z. Control models: no wheel; the public wheel endpoint says so and the widget hides itself (G20); spin requests are refused with `wheel_inactive`. The server finds the arm from the `model_id` in the `widget_token` (G17).
   4. Every spin records `experiment_id` and `arm`.
   5. Platform reads each model's arm (`GET /experiments/{id}` lists `model_id → arm`) and exports viewer spending on the menu per model and day for the period.
   6. After the period the experiment ends; models return to their own UC-04 settings.

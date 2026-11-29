@@ -5,7 +5,7 @@ actor: platform
 supporting: [vendor, model]
 mvp: yes
 status: tested+gap
-gaps: [G3, G16, G18]
+gaps: [G3, G16, G18, G21]
 depends: [UC-04]
 revisited: 2026-11-29
 ---
@@ -18,9 +18,9 @@ Post: no spin sold while the model is offline; with a known end time, every priz
 1. Platform sends `PUT /models/{id}/stream` {live: true, ends_at?, queue_limit=5, buffer_s=60}. `ends_at` is optional. [tested: T:159]
 2. Spin admitted only if live, queue (including spins awaiting payment) < queue_limit and, when `ends_at` is known, time left ≥ queued durations + longest prize + buffer_s. Without `ends_at` only the queue limit applies. [tested: T:136, T:159 | gap: `live` not checked, G18; `requested` spins not counted, G16]
 3. Near the planned end sales stop with `stream_ending`. [tested: T:159]
-4. At the end the platform sends `live: false`; sales stop with `model_offline`; pending prizes → `unfulfilled` after the grace period (UC-10 E2). [spec | gap: G3, G18]
+4. At the end the platform sends `live: false`; sales stop with `model_offline`; pending prizes → `unfulfilled` after the grace period (UC-10 E2). [server: PUT /models/{id}/stream | gap: G3, G18]
 
-Dynamic pricing is off in MVP: A/B arms differ in price, and a price moving on its own would blur the comparison. The code stays; the server ignores `dynamic_price.enabled` until after the pilot. [server: admission.js dynamicPrice; off by default, can be enabled today]
+Dynamic pricing is off in MVP: A/B arms differ in price, and a price moving on its own would blur the comparison. The code stays; the server ignores `dynamic_price.enabled` until after the pilot. [server: admission.js dynamicPrice; off by default | gap: can be enabled today, G21]
 
 ## Alternatives
 - A1 (from step 3) Stream extended: platform sends a later `ends_at`; admission opens again. [server: PUT /models/{id}/stream]
@@ -54,7 +54,7 @@ Scenario: A1. Stream extended
   When the platform sends a planned end one hour later
   Then spins are accepted again
 
-@UC-12 @A2 @gap
+@UC-12 @A2 @server
 Scenario: A2. Live without a planned end
   Given the stream is live without ends_at and the queue holds 2 of 5 prizes
   When a viewer presses "Spin"

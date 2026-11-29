@@ -4,7 +4,7 @@ title: Run a promotion
 actor: operator
 supporting: [platform, vendor]
 mvp: platform's
-status: tested
+status: tested+gap
 gaps: [G14]
 depends: [UC-01]
 ---

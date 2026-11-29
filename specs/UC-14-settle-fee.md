@@ -21,12 +21,12 @@ Mirror financial ledger: the vendor's per-spin record of price, `paid_amount` re
 
 ## Main
 1. Vendor exports the month from the mirror ledger: `GET /reports/settlement?from&to`. [gap: no persistence, no export; G4]
-2. Platform exports the spin payments it confirmed for the same month. [gap: no agreed format, contract]
-3. Vendor matches by `spin_id` with a script. [gap]
+2. Platform exports the spin payments it confirmed for the same month. [gap: no agreed format, contract; G4]
+3. Vendor matches by `spin_id` with a script. [gap: G4]
 4. Invoice f × Σ `paid_amount` of matched spins (f = 5%, provisional), converted at the contract token rate. [spec: docs/model.md]
 
 ## Exceptions
-- E1 (from step 3) Mismatch (a bug on either side): the platform's wallet decides the fee; the spin goes on a monthly review list to fix the cause; the invoice does not wait (Q6). [gap]
+- E1 (from step 3) Mismatch (a bug on either side): the platform's wallet decides the fee; the spin goes on a monthly review list to fix the cause; the invoice does not wait (Q6). [gap: G4]
 - E2 (from step 3) Platform charged for a spin that expired or was cancelled: the vendor recorded no payment, so no fee; refunding the viewer is the platform's to do. [gap: G4]
 - E3 (from step 1) Server restart: ledger and webhook retries survive in persistent storage. [gap: G4]
 
