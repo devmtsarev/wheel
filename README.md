@@ -12,7 +12,7 @@
 | Посмотреть, как выглядит продукт | [демо](https://devmtsarev.github.io/wheel/demo/): зритель, оператор, управление |
 | Узнать, как платформа подключается к колесу | [api/README.md](api/README.md) и [openapi.yaml](api/openapi.yaml) |
 | Запустить сервер и пройти полный цикл вращения | `cd server && npm ci && npm run demo` |
-| Узнать, как продукт должен вести себя в каждом сценарии (use cases, критерии приёмки) | [docs/use-cases/](docs/use-cases/README.md) |
+| Узнать, как продукт должен вести себя в каждом сценарии (use cases, критерии приёмки) | [specs/](specs/README.md) |
 | Узнать, что на очереди | [TODO.md](TODO.md) |
 
 ## Папки
@@ -21,6 +21,7 @@
 | --- | --- | --- |
 | [`calc/`](calc/README.md) | Модель цены `model.js` — единственный источник формул. Рядом тесты с числами из документа, калькулятор и пакетный расчёт `price.js` | Рабочая; на неё опираются документ, калькулятор и сервер |
 | [`docs/`](docs/README.md) | Документ с выводом формул, графиками и примерами. Исходник — `model.md` | Актуален для модели в `calc/` |
+| [`specs/`](specs/README.md) | Сценарии использования UC-01…UC-14 с критериями приёмки, пробелы G1–G14 и открытые вопросы Q1–Q7 в `gaps.md` | Источник правды о поведении продукта |
 | [`api/`](api/README.md) | Контракт между платформой и вендором: OpenAPI 3.1, подпись запросов, порядок вращения, вебхуки, WebSocket | Спецификация; реализована в `server/` |
 | [`server/`](server/README.md) | Серверная часть на Node.js по спецификации из `api/`: цены из `calc/model.js`, доказуемо честный розыгрыш, очередь модели, вебхуки | Работает с хранилищем в памяти; базы данных и панели модели пока нет |
 | [`experience/`](experience/README.md) | Браузерный прототип трёх интерфейсов: колесо зрителя поверх сайта, рабочее место оператора, панель управления | Прототип без сервера: данные в localStorage, своя формула цены |
@@ -34,13 +35,19 @@
 
 ## Проверка
 
+То же запускает CI: [`tests.yml`](.github/workflows/tests.yml) и [`return-control.yml`](.github/workflows/return-control.yml).
+
 ```sh
-# модель цены и прототип интерфейсов (то же запускает CI)
-node --test calc/model.test.js experience/shared/store.test.mjs experience/embed/wheel.test.mjs experience/shared/variance.test.mjs
+# модель цены, страница калькулятора и прототип интерфейсов
+node --test calc/model.test.js calc/page.test.js experience/shared/store.test.mjs experience/embed/wheel.test.mjs experience/shared/variance.test.mjs experience/shared/host-theme.test.mjs experience/demos/supply-demand/data.test.mjs
 node experience/scripts/audit-variance.mjs
 
 # сервер
 cd server && npm ci && npm test
+
+# эксперимент return-control (Python)
+pip install -r experiments/return-control/requirements.txt
+python -m unittest discover -s experiments/return-control -p 'test_*.py'
 ```
 
 Прототип интерфейсов запускается локально: `python3 -m http.server 8774 --bind 127.0.0.1` из корня репозитория, затем `http://127.0.0.1:8774/experience/`. Подробности, сценарии и скриншоты — в [experience/README.md](experience/README.md) и [experience/CHANGES.md](experience/CHANGES.md).
