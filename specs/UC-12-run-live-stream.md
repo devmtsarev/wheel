@@ -5,7 +5,7 @@ actor: platform
 supporting: [vendor, model]
 mvp: yes
 status: tested+gap
-gaps: [G3, G16, G18, G21]
+gaps: [G3, G18, G21]
 depends: [UC-04]
 revisited: 2026-11-29
 ---
@@ -16,7 +16,7 @@ Post: no spin sold while the model is offline; with a known end time, every priz
 
 ## Main
 1. Platform sends `PUT /models/{id}/stream` {live: true, ends_at?, queue_limit=5, buffer_s=60}. `ends_at` is optional. [tested: T:159]
-2. Spin admitted only if live, queue (including spins awaiting payment) < queue_limit and, when `ends_at` is known, time left ≥ queued durations + longest prize + buffer_s. Without `ends_at` only the queue limit applies. [tested: T:136, T:159 | gap: `live` not checked, G18; `requested` spins not counted, G16]
+2. Spin admitted only if live, queue (including spins awaiting payment) < queue_limit and, when `ends_at` is known, time left ≥ queued durations + longest prize + buffer_s. Without `ends_at` only the queue limit applies. [tested: T:136, T:159 | gap: `live` not checked, G18]
 3. Near the planned end sales stop with `stream_ending`. [tested: T:159]
 4. At the end the platform sends `live: false`; sales stop with `model_offline`; pending prizes → `unfulfilled` after the grace period (UC-10 E2). [server: PUT /models/{id}/stream | gap: G3, G18]
 
@@ -29,7 +29,7 @@ Dynamic pricing is off in MVP: A/B arms differ in price, and a price moving on i
 ## Exceptions
 - E1 (any step) Model offline (never went live, or `live: false`): 409 {reason: `model_offline`}; widget shows "wheel available during the stream"; nothing requested. [gap: G18]
 - E2 (any step) Stream ends early: same as step 4. [gap: G3]
-- E3 (from step 2) Several spins await payment at once: admission counts only prizes already in the queue, not spins still `requested`, and confirmation does not re-check capacity. All of them can be confirmed and overfill the queue or the remaining time. [gap: G16]
+- E3 (from step 2) Requests awaiting payment reserve one place and their worst-case duration until cancellation, expiration or confirmation. [tested: spin-intent.test.js]
 
 ## Acceptance
 ```gherkin

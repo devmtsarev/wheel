@@ -8,7 +8,7 @@ Gaps and open questions: [gaps.md](gaps.md). Human-readable version with diagram
 
 | ID | File | Actor | MVP | Status | Gaps |
 |---|---|---|---|---|---|
-| UC-01 | [UC-01-spin-the-wheel.md](UC-01-spin-the-wheel.md) | viewer | yes | tested+gap | G9 G15 G16 G17 G18 G19 G20 |
+| UC-01 | [UC-01-spin-the-wheel.md](UC-01-spin-the-wheel.md) | viewer | yes | tested+gap | G9 G17 G18 G19 G20 |
 | UC-02 | [UC-02-verify-fairness.md](UC-02-verify-fairness.md) | viewer | partial | tested+gap | G12 G20 |
 | UC-03 | [UC-03-view-own-spins.md](UC-03-view-own-spins.md) | viewer | no | gap | G8 |
 | UC-04 | [UC-04-configure-wheel.md](UC-04-configure-wheel.md) | operator | yes | tested+gap | G5 G12 |
@@ -19,7 +19,7 @@ Gaps and open questions: [gaps.md](gaps.md). Human-readable version with diagram
 | UC-09 | [UC-09-review-reports.md](UC-09-review-reports.md) | operator | no | prototype+gap | G5 G14 |
 | UC-10 | [UC-10-fulfil-prize.md](UC-10-fulfil-prize.md) | model | yes | tested+gap | G2 G3 G12 G20 |
 | UC-11 | [UC-11-connect-platform.md](UC-11-connect-platform.md) | platform | yes | tested+gap | G2 G4 G5 G17 G20 G22 G23 |
-| UC-12 | [UC-12-run-live-stream.md](UC-12-run-live-stream.md) | platform | yes | tested+gap | G3 G16 G18 G21 |
+| UC-12 | [UC-12-run-live-stream.md](UC-12-run-live-stream.md) | platform | yes | tested+gap | G3 G18 G21 |
 | UC-13 | [UC-13-release-version.md](UC-13-release-version.md) | vendor | yes | tested+gap | G10 G17 G20 G21 |
 | UC-14 | [UC-14-settle-fee.md](UC-14-settle-fee.md) | vendor | yes | gap | G4 |
 

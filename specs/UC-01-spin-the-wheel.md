@@ -5,7 +5,7 @@ actor: viewer
 supporting: [platform, vendor]
 mvp: yes
 status: tested+gap
-gaps: [G9, G15, G16, G17, G18, G19, G20]
+gaps: [G9, G17, G18, G19, G20]
 depends: [UC-11, UC-12]
 revisited: 2026-11-29
 ---
@@ -27,8 +27,8 @@ stateDiagram-v2
 
 ## Main
 1. Platform issues `widget_token` (JWT ≤15 min: `model_id`, `viewer_id`, optional `display_name`). Widget shows the wheel: prizes, chances, spin price, and whether spins are available now. [tested: GET /wheels/{id}/public, T:170 | gap: token carries `wheel_id`, G17; no production widget, G20]
-2. Viewer presses "Spin"; widget sends the spin request with its viewer token, `shown_price` (required) and an idempotency key. [tested: POST /spins, T:48, T:170 | gap: `shown_price` optional, G9; no widget idempotency, G15]
-3. Vendor checks the model is live and can take one more prize, and that the price has not changed; locks the price, commits to a draw seed and returns its hash; widget shows "waiting for payment". [tested: admission.js, T:48 | gap: `live` not checked, G18; spins awaiting payment not counted, G16]
+2. Viewer presses "Spin"; widget sends the spin request with its viewer token, `shown_price` (required) and an idempotency key. [tested: POST /spins, T:48, T:170; spin-intent.test.js]
+3. Vendor checks the model is live and can take one more prize, and that the price has not changed; locks the price, commits to a draw seed and returns its hash; widget shows "waiting for payment". [tested: admission.js, T:48 | gap: `live` not checked, G18]
 4. Vendor notifies the platform: viewer X requested a spin at price P. It does not wait for an answer. Every stream viewer sees that the winner's `display_name` (or "a viewer") is spinning; never the internal `viewer_id`. [tested: webhook spin.requested, T:48 | gap: WS spin.created carries viewer_id, G19]
 5. Platform applies its rules (balance, limits, promotions), charges its wallet and confirms with the amount actually paid. [tested: POST /spins/{id}/commit {paid_amount}, T:48]
 6. Vendor draws once, records the paid amount, puts the prize in the model's queue (an empty-sector outcome takes no slot, UC-10) and reports the result to the platform. [tested: fair.js, T:48, T:75]
@@ -38,7 +38,7 @@ stateDiagram-v2
 - A1 (from step 3) Price changed since it was shown: 409 `price_changed` with the new price; widget asks the viewer to confirm; continue at step 2. In MVP the price changes only when the platform republishes the wheel (dynamic price is off). "Honoured N s after display" waits for dynamic price (G9). [tested: T:170]
 - A2 (from step 5) Platform charges less (discount, free spin): confirms with the lower amount, 0 included; vendor records it without checks. [tested: T:123]
 - A3 (from step 7) Viewer's connection drops: on reconnect the widget fetches the spin and shows the result. [server: GET /spins/{id}]
-- A4 (from step 2) Repeated click: one spin. [gap: G15, widget requests carry no idempotency key; platform calls do, T:88]
+- A4 (from step 2) Repeated click: one spin. The player holds one optional follow-up for explicit confirmation. A lost reply is resolved by looking up the original request key. [tested: spin-player.test.js, spin-intent.test.js]
 
 ## Exceptions
 - E1 (from step 3) Model cannot take another prize (offline, queue full, stream ending, wheel off): 409 with reason `model_offline` | `queue_full` | `stream_ending` | `wheel_inactive`; no spin; widget shows "wheel paused". [tested: T:136, T:159 | gap: model_offline, G18]

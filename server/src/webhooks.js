@@ -5,7 +5,6 @@ const crypto = require('node:crypto');
 const { sign } = require('./sign.js');
 
 const RETRY_DELAYS_S = [1, 10, 60, 300, 1800, 3600];
-const MAX_AGE_MS = 24 * 3600 * 1000;
 
 // transport({url, headers, body}) → {status} — подменяется в тестах
 async function httpTransport({ url, headers, body, timeoutMs = 5000 }) {
@@ -13,7 +12,8 @@ async function httpTransport({ url, headers, body, timeoutMs = 5000 }) {
   return { status: res.status };
 }
 
-function createWebhooks(platform, { transport = httpTransport, log = () => {} } = {}) {
+function createWebhooks(platform, { transport = httpTransport, log = () => {}, onDone = () => {} } = {}) {
+  let stopped = false;
   const pending = new Map(); // event_id → timeout handle (для graceful stop)
 
   function payloadFor(event) {
@@ -32,15 +32,16 @@ function createWebhooks(platform, { transport = httpTransport, log = () => {} } 
   }
 
   // Доставка с повторами; порядок между событиями не гарантируется
-  function deliver(event, attempt = 0, firstAt = Date.now()) {
-    transport(payloadFor(event)).then(({ status }) => {
-      if (status === 200) { pending.delete(event.event_id); return; }
+  function deliver(event, attempt = 0) {
+    if (stopped) return;
+    Promise.resolve().then(() => transport(payloadFor(event))).then(({ status }) => {
+      if (status === 200) { pending.delete(event.event_id); onDone(event.event_id); return; }
       throw new Error(`status ${status}`);
     }).catch((err) => {
+      if (stopped) return;
       log('webhook retry', event.type, event.event_id, String(err));
-      if (Date.now() - firstAt > MAX_AGE_MS) { pending.delete(event.event_id); return; }
       const delayS = RETRY_DELAYS_S[Math.min(attempt, RETRY_DELAYS_S.length - 1)];
-      const h = setTimeout(() => deliver(event, attempt + 1, firstAt), delayS * 1000);
+      const h = setTimeout(() => deliver(event, attempt + 1), delayS * 1000);
       if (h.unref) h.unref();
       pending.set(event.event_id, h);
     });
@@ -48,7 +49,7 @@ function createWebhooks(platform, { transport = httpTransport, log = () => {} } 
 
   const newEvent = (type, data) => ({ event_id: `evt_${crypto.randomBytes(10).toString('hex')}`, type, created_at: new Date().toISOString(), ...data });
 
-  return { newEvent, deliver, stop() { for (const h of pending.values()) clearTimeout(h); pending.clear(); } };
+  return { newEvent, deliver, stop() { stopped = true; for (const h of pending.values()) clearTimeout(h); pending.clear(); } };
 }
 
 module.exports = { createWebhooks, RETRY_DELAYS_S };
