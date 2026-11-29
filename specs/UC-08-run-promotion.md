@@ -3,6 +3,7 @@ id: UC-08
 title: Run a promotion
 actor: operator
 supporting: [platform, vendor]
+mvp: platform's
 status: tested
 gaps: [G14]
 depends: [UC-01]
@@ -11,6 +12,8 @@ Goal: offer discounts, coupons or free spins to viewers.
 Trigger: marketing campaign, compensation decision.
 Pre: the model's wheel is active.
 Post: discounted spins are drawn exactly like full-price ones; reports show the price and the amount actually paid.
+
+MVP: nothing to build on the vendor side. The platform may run promotions in the pilot; the vendor records `paid_amount` and the fee follows it (UC-14). Step 5 (reports) is not MVP.
 
 Rule: promotions live entirely in the platform's own systems. The vendor does not know promo codes, budgets or limits and does not check the paid amount against S_min. docs/model.md («Базовая цена, скидки и фриспины») gives recommended limits (discounts up to 38%, deeper only as budgeted coupons) that the platform may apply; the vendor does not enforce them.
 

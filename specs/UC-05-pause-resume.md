@@ -3,6 +3,7 @@ id: UC-05
 title: Pause and resume the wheel
 actor: operator
 supporting: [vendor]
+mvp: no
 status: gap
 gaps: [G5, G7]
 depends: [UC-12]
@@ -11,6 +12,8 @@ Goal: stop selling spins for a while without losing prizes already won.
 Trigger: model steps away, technical problem, moderation decision.
 Pre: model is live.
 Post: new spins refused with reason `paused`; queue kept; resume restores sales.
+
+Not MVP. The workaround (A1) stays for the pilot.
 
 ## Main
 1. Operator presses "Pause" for the model in the panel. [gap: G5, G7; prototype has the button]
