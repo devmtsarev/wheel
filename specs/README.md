@@ -1,27 +1,41 @@
-# Use cases
+# Specs
 
-Source of truth for product behaviour. One file per use case; load only the ones you need.
+Source of truth for product behaviour, grouped by feature. One file per use case; load only the ones you need.
 Written in English on purpose, unlike the rest of the repo (which is in Russian): these files are read by people and coding agents alike.
-Gaps and open questions: [gaps.md](gaps.md). Human-readable version with diagrams: Claude Doc "Prize Wheel: Use Cases and Scenarios".
+Gaps and open questions: [gaps.md](gaps.md), shared by all features because a gap often spans several. System overview: [../ARCHITECTURE.md](../ARCHITECTURE.md). Human-readable version with diagrams: Claude Doc "Prize Wheel: Use Cases and Scenarios".
 
-## Index
+## Features
+
+Every feature folder has a `design.md`. Its preamble says what the feature is, what is in MVP and where the code lives; a simple feature has nothing else, so `design.md` doubles as the folder's readme. A feature with non-obvious mechanics explains them below the preamble. Use cases (`UC-xx-*.md`) are the requirements: acceptance criteria live in them, so there is no separate requirements file. `tasks.md` is optional and holds the feature's work items (in Russian, moved from the root `TODO.md`).
+
+| Feature | What it covers | Use cases | Tasks |
+|---|---|---|---|
+| [viewer-widget](viewer-widget/design.md) | The wheel the viewer sees on the stream page: spin, result, fairness proof, own history | UC-01 UC-02 UC-03 | [tasks](viewer-widget/tasks.md) |
+| [wheel-setup](wheel-setup/design.md) | A model's wheel: menu, chances, price, versions, A/B arms | UC-04 UC-13 | [tasks](wheel-setup/tasks.md) |
+| [live-stream](live-stream/design.md) | Selling spins during a stream: admission, prize queue, fulfilment, pause | UC-05 UC-10 UC-12 | [tasks](live-stream/tasks.md) |
+| [platform-integration](platform-integration/design.md) | Keys, signatures, webhooks, `widget_token`, embedding | UC-11 | [tasks](platform-integration/tasks.md) |
+| [payments](payments/design.md) | Who handles money: platform charges, refunds and promotions; the vendor fee | UC-06 UC-08 UC-14 | [tasks](payments/tasks.md) |
+| [operations](operations/design.md) | Disputes, reports, the Platform Control Panel | UC-07 UC-09 | [tasks](operations/tasks.md) |
+| [pricing](pricing/design.md) | Spin price and chances from the model's menu; the math in `docs/` and `calc/` | — | [tasks](pricing/tasks.md) |
+
+## Use case index
 
 | ID | File | Actor | MVP | Status | Gaps |
 |---|---|---|---|---|---|
-| UC-01 | [UC-01-spin-the-wheel.md](UC-01-spin-the-wheel.md) | viewer | yes | tested+gap | G9 G17 G18 G19 G20 |
-| UC-02 | [UC-02-verify-fairness.md](UC-02-verify-fairness.md) | viewer | partial | tested+gap | G12 G20 |
-| UC-03 | [UC-03-view-own-spins.md](UC-03-view-own-spins.md) | viewer | no | gap | G8 |
-| UC-04 | [UC-04-configure-wheel.md](UC-04-configure-wheel.md) | operator | yes | tested+gap | G5 G12 |
-| UC-05 | [UC-05-pause-resume.md](UC-05-pause-resume.md) | operator | no | gap | G5 G7 |
-| UC-06 | [UC-06-refund-spin.md](UC-06-refund-spin.md) | platform | no | out of scope | — |
-| UC-07 | [UC-07-resolve-dispute.md](UC-07-resolve-dispute.md) | operator | no | tested+gap | G2 G4 G5 |
-| UC-08 | [UC-08-run-promotion.md](UC-08-run-promotion.md) | operator | platform's | tested+gap | G14 |
-| UC-09 | [UC-09-review-reports.md](UC-09-review-reports.md) | operator | no | prototype+gap | G5 G14 |
-| UC-10 | [UC-10-fulfil-prize.md](UC-10-fulfil-prize.md) | model | yes | tested+gap | G2 G3 G12 G20 |
-| UC-11 | [UC-11-connect-platform.md](UC-11-connect-platform.md) | platform | yes | tested+gap | G2 G4 G5 G17 G20 G22 G23 |
-| UC-12 | [UC-12-run-live-stream.md](UC-12-run-live-stream.md) | platform | yes | tested+gap | G3 G18 G21 |
-| UC-13 | [UC-13-release-version.md](UC-13-release-version.md) | vendor | yes | tested+gap | G10 G17 G20 G21 |
-| UC-14 | [UC-14-settle-fee.md](UC-14-settle-fee.md) | vendor | yes | gap | G4 |
+| UC-01 | [viewer-widget/UC-01-spin-the-wheel.md](viewer-widget/UC-01-spin-the-wheel.md) | viewer | yes | tested+gap | G9 G17 G18 G19 G20 |
+| UC-02 | [viewer-widget/UC-02-verify-fairness.md](viewer-widget/UC-02-verify-fairness.md) | viewer | partial | tested+gap | G12 G20 |
+| UC-03 | [viewer-widget/UC-03-view-own-spins.md](viewer-widget/UC-03-view-own-spins.md) | viewer | no | gap | G8 |
+| UC-04 | [wheel-setup/UC-04-configure-wheel.md](wheel-setup/UC-04-configure-wheel.md) | operator | yes | tested+gap | G5 G12 |
+| UC-05 | [live-stream/UC-05-pause-resume.md](live-stream/UC-05-pause-resume.md) | operator | no | gap | G5 G7 |
+| UC-06 | [payments/UC-06-refund-spin.md](payments/UC-06-refund-spin.md) | platform | no | out of scope | — |
+| UC-07 | [operations/UC-07-resolve-dispute.md](operations/UC-07-resolve-dispute.md) | operator | no | tested+gap | G2 G4 G5 |
+| UC-08 | [payments/UC-08-run-promotion.md](payments/UC-08-run-promotion.md) | operator | platform's | tested+gap | G14 |
+| UC-09 | [operations/UC-09-review-reports.md](operations/UC-09-review-reports.md) | operator | no | prototype+gap | G5 G14 |
+| UC-10 | [live-stream/UC-10-fulfil-prize.md](live-stream/UC-10-fulfil-prize.md) | model | yes | tested+gap | G2 G3 G12 G20 |
+| UC-11 | [platform-integration/UC-11-connect-platform.md](platform-integration/UC-11-connect-platform.md) | platform | yes | tested+gap | G2 G4 G5 G17 G20 G22 G23 |
+| UC-12 | [live-stream/UC-12-run-live-stream.md](live-stream/UC-12-run-live-stream.md) | platform | yes | tested+gap | G3 G18 G21 |
+| UC-13 | [wheel-setup/UC-13-release-version.md](wheel-setup/UC-13-release-version.md) | vendor | yes | tested+gap | G10 G17 G20 G21 |
+| UC-14 | [payments/UC-14-settle-fee.md](payments/UC-14-settle-fee.md) | vendor | yes | gap | G4 |
 
 ## MVP scope
 

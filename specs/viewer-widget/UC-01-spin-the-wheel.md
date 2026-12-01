@@ -25,6 +25,40 @@ stateDiagram-v2
   committed --> [*]: draw, prize queued, spin.result
 ```
 
+The same flow by party. Step numbers match Main; the shaded block is the only money step, and it happens inside the platform.
+
+```mermaid
+sequenceDiagram
+  actor V as Viewer
+  participant W as Widget
+  participant S as Vendor server
+  participant P as Platform
+  P->>W: 1. widget_token (model_id, viewer_id)
+  W->>S: GET /wheels/{id}/public
+  S-->>W: prizes, chances, price
+  V->>W: 2. Spin
+  W->>S: POST /spins (shown_price, Idempotency-Key)
+  S->>S: 3. admission, lock price, seed hash
+  S-->>W: requested + seed hash: "waiting for payment"
+  S->>P: 4. webhook spin.requested (no wait)
+  S--)W: WS spin.created to every viewer of the stream
+  alt platform charges
+    rect rgba(240, 160, 80, 0.18)
+      P->>P: 5. own rules, charge own wallet
+      P->>S: POST /spins/{id}/commit {paid_amount}
+    end
+    S->>S: 6. draw once, record paid amount, queue prize
+    S->>P: webhook spin.result
+    S--)W: 7. WS spin.result, seed revealed
+    W->>V: result
+  else platform declines (E2)
+    P->>S: POST /spins/{id}/cancel {message}
+    S--)W: WS spin.cancelled: platform's message shown
+  else no commit within 60 s (E3)
+    S->>P: webhook spin.expired
+  end
+```
+
 ## Main
 1. Platform issues `widget_token` (JWT ≤15 min: `model_id`, `viewer_id`, optional `display_name`). Widget shows the wheel: prizes, chances, spin price, and whether spins are available now. [tested: GET /wheels/{id}/public, T:170 | gap: token carries `wheel_id`, G17; no production widget, G20]
 2. Viewer presses "Spin"; widget sends the spin request with its viewer token, `shown_price` (required) and an idempotency key. [tested: POST /spins, T:48, T:170; spin-intent.test.js]
