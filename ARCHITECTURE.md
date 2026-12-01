@@ -34,28 +34,86 @@
 | `src/sign.js` | Подпись запросов и `widget_token` |
 | `src/store.js` | Колёса, вращения, очередь; снимок состояния в SQLite |
 
-## Одно вращение
+## Весь процесс
+
+От подключения платформы до расчёта за месяц. Цвет показывает, что уже есть у нас; G# — пробел из [`specs/gaps.md`](specs/gaps.md), который мешает шагу. Состояние сверено с use cases и кодом на 1 декабря 2026.
 
 ```mermaid
-sequenceDiagram
-  participant V as Зритель / виджет
-  participant S as Сервер вендора
-  participant P as Платформа
-  participant M as Модель
-  V->>S: POST /spins (widget_token, shown_price)
-  S->>S: допуск, фиксация цены, хеш серверного сида
-  S-->>V: requested, «ждём оплату»
-  S->>P: вебхук spin.requested
-  P->>P: правила и списание в своём кошельке
-  P->>S: POST /spins/{id}/commit {paid_amount}
-  S->>S: розыгрыш HMAC-SHA256, приз в очередь
-  S->>P: вебхук spin.result
-  S-->>V: WS spin.result, сид раскрыт
-  P->>M: приз в очереди эфира
-  P->>S: POST /queue/{id}/complete
+flowchart TB
+  subgraph S1["1 · Подключение и настройка · UC-11, UC-04, UC-13"]
+    direction LR
+    keys["Вендор: ключ<br/>и секреты · G22"]:::part
+    sign["Платформа: подпись<br/>запросов, приём вебхуков"]:::ext
+    menu["Платформа: меню модели,<br/>k и z → POST /wheels"]:::ext
+    price{"Сервер: шансы из цен,<br/>цена, валидатор · G12"}:::part
+    ver["Сервер: версия<br/>с content_hash"]:::done
+    ab["Сервер: группы A, B<br/>и контроль · G10"]:::gap
+    keys --> sign --> menu --> price -- да --> ver
+    price -- "нет: 422" --> menu
+    ver -.-> ab
+  end
+
+  subgraph S2["2 · Эфир и вращение · UC-12, UC-01"]
+    direction LR
+    live["Платформа: эфир начат,<br/>ends_at"]:::ext
+    tok["Платформа: widget_token<br/>по model_id · G17"]:::part
+    wgt["Виджет: колесо,<br/>шансы, цена · G20"]:::gap
+    adm{"Сервер: допуск —<br/>в эфире, очередь,<br/>время · G18"}:::part
+    lock["Сервер: фиксация цены,<br/>хеш сида, spin.requested · G19"]:::part
+    pay{"Платформа:<br/>списать?"}:::ext
+    cancel["Платформа: cancel<br/>с сообщением"]:::ext
+    expire["Сервер: 60 с без commit<br/>→ spin.expired"]:::done
+    draw["Сервер: розыгрыш,<br/>приз в очередь"]:::done
+    res["Виджет:<br/>результат · G20"]:::gap
+    tok --> wgt -- Крутить --> adm
+    live --> adm
+    adm -- "409: пауза" --> wgt
+    adm -- да --> lock --> pay
+    pay -- "commit с paid_amount" --> draw --> res
+    pay -- нет --> cancel
+    pay -. молчит .-> expire
+  end
+
+  subgraph S3["3 · Приз · UC-10"]
+    direction LR
+    queue["Платформа: очередь<br/>на экране модели"]:::ext
+    perform["Модель:<br/>выполняет приз"]:::ext
+    done["Платформа: выполнено<br/>POST /queue/{id}/complete"]:::done
+    unf["Платформа: не выполнено<br/>→ unfulfilled · G2"]:::gap
+    off["Сервер: эфир кончился<br/>→ unfulfilled · G3"]:::gap
+    upd["Сервер: prize.updated<br/>платформе и виджету · G2"]:::gap
+    queue --> perform --> done --> upd
+    perform -.-> unf --> upd
+    off --> upd
+  end
+
+  subgraph S4["4 · Каждый период · UC-14, UC-13"]
+    direction LR
+    vexp["Сервер: выгрузка вращений<br/>GET /reports/settlement · G4"]:::gap
+    pexp["Платформа: выгрузка оплат<br/>и трат на меню по дням"]:::ext
+    match["Вендор: сверка по spin_id,<br/>счёт f × Σ paid_amount · G4"]:::gap
+    vexp --> match
+    pexp --> match
+  end
+
+  S1 -- "колесо опубликовано" --> S2
+  S2 -- "приз в очереди" --> S3
+  S3 -- "конец месяца" --> S4
+
+  classDef done fill:#e5f4e4,stroke:#3d8b3d,color:#1a1a1a
+  classDef part fill:#f9eeda,stroke:#c08a1e,color:#1a1a1a
+  classDef gap fill:#f9ece7,stroke:#c0532f,color:#1a1a1a
+  classDef ext fill:#ffffff,stroke:#8a8a8a,stroke-dasharray:4 3,color:#1a1a1a
 ```
 
-Если платформа не списывает, она вызывает `cancel` с сообщением для зрителя. Без подтверждения за 60 секунд вращение истекает, и списанное, если было, платформа возвращает у себя. Розыгрыш происходит ровно один раз, после подтверждения.
+| Цвет | Значение |
+| --- | --- |
+| Зелёный | Сделано и покрыто тестами |
+| Жёлтый | Сделано частично: работает, но не по решениям MVP |
+| Красный | Нет |
+| Белый пунктир | Шаг платформы или модели, у нас ничего строить не нужно |
+
+Подробно по шагам вращения, с вариантами отказа и истечения, — в [UC-01](specs/viewer-widget/UC-01-spin-the-wheel.md). Без подтверждения за 60 секунд вращение истекает, и списанное, если было, платформа возвращает у себя. Розыгрыш происходит ровно один раз, после подтверждения.
 
 ## Границы ответственности
 
