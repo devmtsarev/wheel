@@ -664,6 +664,10 @@ components:
               name: { type: string }
               price: { type: integer }
               ppm: { type: integer }
+              role:
+                type: string
+                enum: [consolation, regular, jackpot]
+                description: Роль пункта из настроек колеса; виджет выделяет `jackpot` как особый приз.
         current_price: { type: integer }
         server_time: { type: integer, description: Unix time in milliseconds. }
         viewer_id: { type: string, description: Для токена виджета. }

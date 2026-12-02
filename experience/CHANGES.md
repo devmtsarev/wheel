@@ -64,3 +64,14 @@ For ideal inverse-price probabilities and no-prize probability L, CV² = (sum(C_
 This is a diagnostic, not a production publication gate: the audit prints FAIL for the default menu and exits normally. CI tests verify the arithmetic and the expected failure, rather than asserting that every demo complies with the PDF. The default remains available for reviewing the requested product behavior.
 
 Intentional departures from the PDF: empty outcomes are now required, and positive aggregate overhead means S > EV instead of the document's S ≤ EV ceiling. The 20% no-prize target is a provisional product choice needed to determine the probability normalization/price, not a deduction from inverse pricing. Remaining PDF safeguards—complete variance/jackpot/consolation validation, queue/time admission, platform spending limits, and direct-price synchronization—are not implemented as production gates.
+
+## Wheel skins, lights and sound
+
+- Two skins chosen by the platform for the whole site (`data-wheel-skin`): `velvet` (default) and `neon`. They replace the Лес / Мята / Фиолетовый / Цвета сайта palettes; site colours now reach only the launcher button.
+- No icons on sectors. Labels share one size, wrap to two lines, run along the radius above 12 sectors and are shortened with an ellipsis when needed.
+- The wheel is drawn once and rotated with CSS. Each spin has a small wind-up and always stops at the centre of the drawn sector. The drawn sector is highlighted before the result card appears.
+- `neon` has rim lights that react to idle, spin, prize, jackpot and no prize; `velvet` throws confetti for a prize.
+- New synthesised sound per skin: clicks scheduled on the audio clock, a soft wind, a thud on stopping and a major chord for a prize. On by default, mixes with the stream in Safari, respects the iPhone silent switch.
+- `GET /wheels/{id}/public` returns each item's `role`, so the server-backed widget can show the jackpot.
+- `?spin=skip` test switch on the player.
+- Tests: `experience/player/skins.test.mjs` (stop at the centre for 2–24 sectors, click schedule, neighbouring colours, labels, lights), the skin attribute in the embed, `role` in the public wheel, the sound and motion tests in `server/test/spin-player.test.js`.

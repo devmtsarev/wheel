@@ -1,4 +1,6 @@
 import {spinSound} from './spin-sound.js';
+import {spinPlan,restingAngle} from './spin-motion.js';
+import {SKINS,DEFAULT_SKIN,skinFor,drawHighlight,bulbLevel} from './skins.js';
 // Original demo widget, with adapter lifecycle and overlay integration fixes.
 import '../shared/host-theme.js';
 import {hex,sha256Hex,rollPpm,pickIndex} from '../shared/fairness.js';
@@ -13,11 +15,7 @@ const tk = (n) => `${n} ${pl(n, ['токен', 'токена', 'токенов']
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : hex(crypto.getRandomValues(new Uint8Array(16))));
 
-const THEMES = {
-  night:  { bg: '#202a24', panel: '#26352c', ink: '#f5f3e8', muted: '#bec8b8', accent: '#e1ce9b', 'accent-ink': '#233025', gold: '#e1ce9b', line: 'rgba(235,227,198,.18)' },
-  mint:   { bg: '#eef6f2', panel: '#ffffff', ink: '#14312b', muted: '#5d7a72', accent: '#0f9d7a', 'accent-ink': '#ffffff', gold: '#f2a516', line: 'rgba(20,49,43,.16)' },
-  violet: { bg: '#f1eefe', panel: '#ffffff', ink: '#211a4d', muted: '#6b64a3', accent: '#5b3df5', 'accent-ink': '#ffffff', gold: '#f2a516', line: 'rgba(33,26,77,.16)' }
-};
+const TAU = Math.PI * 2;
 
 const WIDGET_CSS = `
 :host { display:block; font-family:"Avenir Next","Segoe UI",system-ui,sans-serif; color:var(--ink); }
@@ -25,10 +23,17 @@ const WIDGET_CSS = `
 * { box-sizing:border-box; }
 .w { position:relative; overflow:visible; background:transparent; border:0; border-radius:22px; padding:8px; max-width:440px; margin:0 auto; }
 .stage { position:relative; margin:0 auto; }
-canvas { display:block; margin:0 auto; filter:drop-shadow(0 12px 18px #0005); }
-.pointer { position:absolute; left:50%; top:-2px; transform:translateX(-50%); width:0; height:0;
-  border-left:13px solid transparent; border-right:13px solid transparent; border-top:26px solid var(--gold);
-  filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); pointer-events:none; }
+/* Wheel layers: the disc rotates; plate, highlight, rim lights, glaze and pointer stay put. */
+.stage canvas { position:absolute; left:0; top:0; display:block; }
+.stage .disc { will-change:transform; }
+.stage .glow { opacity:0; transition:opacity .35s ease; pointer-events:none; }
+.stage .glow.on { opacity:1; }
+.stage .lights, .stage .fx { pointer-events:none; }
+.plate { position:absolute; inset:6px; border-radius:50%; box-shadow:0 16px 34px rgba(0,0,0,.45),0 3px 8px rgba(0,0,0,.3); }
+.skin-neon .plate { box-shadow:0 0 40px rgba(255,79,176,.25),0 16px 34px rgba(0,0,0,.5); }
+.glaze { position:absolute; border-radius:50%; pointer-events:none; }
+.pointer { position:absolute; left:50%; top:0; z-index:3; pointer-events:none; }
+.pointer svg { display:block; }
 .stage { --hub:84px; }
 .spin { position:absolute; z-index:2; left:50%; top:50%; transform:translate(-50%,-50%); width:var(--hub); height:var(--hub);
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:8px;
@@ -53,7 +58,7 @@ table { width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
 th { text-align:left; font-weight:600; color:var(--muted); padding:3px 4px; }
 td { overflow-wrap:anywhere; padding:5px 4px; border-top:1px solid var(--line); }
 td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
-.dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px; vertical-align:-1px; }
+.dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px; vertical-align:-1px; box-shadow:0 0 0 1px var(--line); }
 .rules{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 12px}.ev { margin:8px 0 0; font-size:12.5px; color:var(--muted); }
 .ev b { color:var(--ink); }
 .fair p { margin:8px 0 4px; font-size:12.5px; color:var(--muted); }
@@ -77,20 +82,33 @@ td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
 .info{display:block;margin:14px auto 0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:30px;padding:9px 17px;font:500 12px system-ui;cursor:pointer}.info:focus-visible{outline:3px solid var(--gold)}
 .msg:empty{display:none}.msg{border-radius:10px;text-align:center;background:var(--panel);padding:8px;font-size:12px}.spin .spin-label{font-size:11px;letter-spacing:0;font-weight:600}.spin .unit{font-size:11px;font-weight:500}.spin{border-width:3px}.spin .price{font-weight:600}
 [hidden]{display:none!important}
-.controls {display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px}.controls .info{margin:0}.btn[hidden]{display:none}.pointer{transform-origin:50% 0}.stage.turning canvas{filter:drop-shadow(0 2px 9px var(--accent))}.card .next{margin-top:8px}.res:not([hidden]) .card{animation:wheel-result .22s ease-out}@keyframes wheel-result{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.res:not([hidden]) .card{animation:none}}
+.controls {display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px}.controls .info{margin:0}.controls .sound{margin:0;background:var(--panel);border-radius:30px;padding:9px 15px;font:500 12px system-ui}.controls .sound:hover{background:var(--panel);border-color:var(--gold)}.btn[hidden]{display:none}.card .next{margin-top:8px}.res:not([hidden]) .card{animation:wheel-result .22s ease-out}@keyframes wheel-result{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.res:not([hidden]) .card{animation:none}}
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+/* Centre button per skin. */
+.skin-velvet .spin, .skin-velvet .spin:disabled { border:0; background:#30272f; color:#e6a57e;
+  box-shadow:0 4px 0 #140f14, 0 9px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+.skin-velvet .spin .price { color:#f7efe8; } .skin-velvet .spin .unit { color:#c4b5bb; }
+.skin-velvet .spin:active:not(:disabled) { transform:translate(-50%,calc(-50% + 3px)); box-shadow:0 1px 0 #140f14, 0 4px 8px rgba(0,0,0,.3); }
+.skin-neon .spin, .skin-neon .spin:disabled { border:2px solid #ff4fb0; background:#0f0a16; color:#ffc2e6;
+  box-shadow:0 0 16px rgba(255,79,176,.55), inset 0 0 14px rgba(127,107,255,.35); }
+.skin-neon .spin .price { color:#fff; text-shadow:0 0 8px #ff4fb0; }
+.skin-neon .spin:active:not(:disabled) { transform:translate(-50%,-50%) scale(.96); }
+.w .spin:disabled:not(.busy) { opacity:.5; cursor:not-allowed; }
 `;
 
 class PrizeWheel {
-  constructor(host, { server, theme = 'night', viewerId }) {
+  constructor(host, { server, skin = DEFAULT_SKIN, viewerId, skipSpin = false }) {
     this.host = host; this.server = server; this.viewerId = viewerId;
-    this.R = Math.random() * Math.PI * 2; this.busy = false; this.state = null; this.queued = false; this.sound = spinSound();
+    this.skipSpin = skipSpin; // test mode only: jump to the drawn sector, keep the landing sound
+    this.R = Math.random() * Math.PI * 2; this.busy = false; this.state = null; this.queued = false;
+    this.skin = skinFor(skin); this.sound = spinSound({profile: this.skin.sound});
+    this.lightMode = 'idle'; this.lightT0 = 0; this.particles = [];
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.root = host.attachShadow({ mode: 'open' });
     this.root.innerHTML = `
       <style>${WIDGET_CSS}</style>
       <div class="w">
-        <div class="stage"><canvas></canvas><div class="pointer"></div>
+        <div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
           <button class="spin" type="button" aria-label="Крутить колесо">
             <span class="spin-label">КРУТИТЬ</span>
             <span class="price">…</span><span class="unit">токенов</span>
@@ -124,7 +142,7 @@ class PrizeWheel {
         </div>
       </div>`;
     const $ = (s) => this.root.querySelector(s);
-    this.el = { stage: $('.stage'), cv: $('canvas'), btn: $('.spin'), price: $('.spin .price'), bal: $('.bal'), lim: $('.lim'),
+    this.el = { stage: $('.stage'), cv: $('.disc'), glow: $('.glow'), lights: $('.lights'), fx: $('.fx'), glaze: $('.glaze'), pointer: $('.pointer'), btn: $('.spin'), price: $('.spin .price'), bal: $('.bal'), lim: $('.lim'),
       msg: $('.msg'), tbody: $('tbody'), ev: $('.ev'), commit: $('.commit'), cseed: $('.cseed'), nonce: $('.nonce'),
       reveal: $('.reveal'), vlog: $('.vlog'), res: $('.res'), prize: $('.prize'), chips: $('.chips'), card: $('.card'), close: $('.close') };
     this.root.querySelector('.info').onclick=()=>this.setDetails(!this.detailsOpen);
@@ -146,7 +164,7 @@ class PrizeWheel {
     };
     window.addEventListener('offline', this.cancelIntent);
     window.addEventListener('pagehide', this.cancelIntent);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.cancelIntent(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.cancelIntent(); this.sound.stop(); } });
     window.addEventListener('online', () => { if (this.state) this.render(); });
     this.root.querySelector('.funding').onclick=()=>this.emit('wallet.request',{});
     this.el.close.addEventListener('click', () => this.closeResult());
@@ -161,7 +179,7 @@ class PrizeWheel {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => this.resize());
     }).observe(host);
-    this.setTheme(THEMES[theme] || THEMES.night);
+    this.setSkin(skin);
     this.ready = this.refresh(true);
   }
 
@@ -177,14 +195,30 @@ class PrizeWheel {
   }
 
   // ---- публичный API виджета ----
-  setTheme(t) { this.sectorPalette=t.sectors||null; Object.entries(t).filter(([k])=>k!=='sectors').forEach(([k, v]) => this.host.style.setProperty('--' + k, v)); if(this.state)this.renderOdds(); this.draw(); }
-  sectorColor(item,index) { return this.sectorPalette ? this.sectorPalette[index % this.sectorPalette.length] : item.color; }
+  // The platform picks the skin for its whole site; colours of the panel and details follow it.
+  setSkin(name) {
+    this.skin = skinFor(name); this.skinName = SKINS[name] ? name : DEFAULT_SKIN;
+    Object.entries(this.skin.ui).forEach(([k, v]) => this.host.style.setProperty('--' + k, v));
+    const w = this.root.querySelector('.w');
+    w.classList.remove(...Object.keys(SKINS).map(k => 'skin-' + k)); w.classList.add('skin-' + this.skinName);
+    const p = this.el.pointer;
+    if (p) { p.innerHTML = this.skin.pointer; p.style.transformOrigin = this.skin.pointerPivot; p.style.marginTop = this.skin.pointerTop + 'px';
+      p.style.marginLeft = -(parseFloat(p.firstElementChild?.getAttribute('width')) || 0) / 2 + 'px'; }
+    if (this.el.glaze) { this.el.glaze.hidden = !this.skin.glaze; this.el.glaze.style.background = this.skin.glaze || ''; }
+    if (this.el.lights) this.el.lights.hidden = !this.skin.lights;
+    this.sound.setProfile?.(this.skin.sound);
+    if (this.state) { this.colors = this.skin.colors(this.state.items); this.renderOdds(); }
+    this.draw(); this.runLights();
+  }
   async refresh(rebuild = false) {
     const request = Symbol();
     this.latestRefresh = request;
     const state = await this.server.getState();
     if (this.latestRefresh !== request) return;
+    // A new menu with a different sector count no longer lines up with the highlighted sector.
+    if (this.state && this.state.items.length !== state.items.length) this.el.glow?.classList.remove('on');
     this.state = state;
+    this.colors = this.skin.colors(state.items);
     this.viewerId = state.viewerId ?? this.viewerId;
     this.renderOdds();
     this.render(); this.resize();
@@ -198,7 +232,7 @@ class PrizeWheel {
   renderOdds() {
     const s = this.state;
     this.el.tbody.innerHTML = s.items.map((i,index) =>
-      `<tr><td><span class="dot" style="background:${this.sectorColor(i,index)}"></span>${esc(i.title)}</td>
+      `<tr><td><span class="dot" style="background:${this.colors?.[index] ?? 'transparent'}"></span>${esc(i.title)}</td>
        <td class="n">${(i.ppm / 10000).toFixed(4)}%</td></tr>`).join('');
     this.el.ev.innerHTML = `Цена вращения: <b>${tk(s.price)}</b>. Шансы фиксированы до конца серии. Версия колеса ${s.version}, хэш конфигурации ${s.configHash}.`;
   }
@@ -236,74 +270,114 @@ class PrizeWheel {
     const w = Math.min(this.el.stage.parentElement.clientWidth - 32, 380);
     const size = Math.max(180, w || 300);
     this.size = size; this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.el.cv.width = size * this.dpr; this.el.cv.height = size * this.dpr;
-    this.el.cv.style.width = size + 'px'; this.el.cv.style.height = size + 'px';
-    this.el.stage.style.width = size + 'px';
+    for (const c of [this.el.cv, this.el.glow, this.el.lights]) {
+      if (!c) continue;
+      c.width = size * this.dpr; c.height = size * this.dpr; c.style.width = size + 'px'; c.style.height = size + 'px';
+    }
+    if (this.el.fx) {
+      this.el.fx.width = this.el.fx.height = Math.round(size * 1.6 * this.dpr);
+      Object.assign(this.el.fx.style, {width: size * 1.6 + 'px', height: size * 1.6 + 'px', left: -size * 0.3 + 'px', top: -size * 0.3 + 'px'});
+    }
+    if (this.el.glaze) Object.assign(this.el.glaze.style, {left: '6px', top: '6px', width: size - 12 + 'px', height: size - 12 + 'px'});
+    this.el.stage.style.width = size + 'px'; this.el.stage.style.height = size + 'px';
     this.el.stage.style.setProperty('--hub', Math.max(92, Math.round(size * 0.29)) + 'px');
     this.draw();
   }
+  // Drawn once per state/size/skin change; while spinning only the CSS rotation changes.
   draw() {
     if (!this.state || !this.size) return;
-    const css = getComputedStyle(this.host), v = (n) => css.getPropertyValue(n).trim();
-    const ctx = this.el.cv.getContext('2d'), s = this.size, items = this.state.items, n = items.length;
-    const a = (Math.PI * 2) / n, cx = s / 2, cy = s / 2, r = s / 2 - 12;
+    const items = this.state.items, s = this.size;
+    this.colors = this.skin.colors(items);
+    const ctx = this.el.cv.getContext('2d');
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, s, s);
-    ctx.beginPath(); ctx.arc(cx, cy, r + 9, 0, Math.PI * 2); ctx.fillStyle = v('--panel'); ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = v('--line'); ctx.stroke();
-    for (let i = 0; i < n; i++) {
-      const a0 = this.R + i * a - Math.PI / 2, a1 = a0 + a;
-      const peg = r + 4;
-      ctx.fillStyle = v('--gold'); ctx.beginPath(); ctx.arc(cx+peg*Math.cos(a0),cy+peg*Math.sin(a0),2,0,2*Math.PI); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a0,a1); ctx.closePath();
-      const sectorColor=this.sectorColor(items[i],i); ctx.fillStyle = sectorColor; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = v('--bg'); ctx.stroke();
-      // Reserve the center button and rim; wrap phrases inside each sector.
-      const mid=a0+a/2, radius=r*0.67, maxWidth=r*0.48;
-      ctx.save();ctx.translate(cx+Math.cos(mid)*radius,cy+Math.sin(mid)*radius);
-      ctx.rotate(mid+(Math.cos(mid)<0?Math.PI:0));
-      ctx.fillStyle=this.textOn(sectorColor);ctx.textAlign='center';ctx.textBaseline='middle';
-      const lines=items[i].label.split(' ');let font=Math.round(s*0.04);
-      ctx.font=`600 ${font}px system-ui`;
-      while(font>9&&lines.some(line=>ctx.measureText(line).width>maxWidth)){font--;ctx.font=`600 ${font}px system-ui`;}
-      lines.forEach((line,j)=>ctx.fillText(line,0,(j-(lines.length-1)/2)*(font+3)));
-      ctx.restore();
+    this.skin.draw(ctx, s, items, this.colors);
+    if (this.el.glow) { const g = this.el.glow.getContext('2d'); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); drawHighlight(g, s, this.skin, items.length); }
+    this.setRot();
+  }
+  setRot() { if (this.el?.cv) this.el.cv.style.transform = `rotate(${this.R}rad)`; }
+  // ---- rim lights and celebration ----
+  setLights(mode) { this.lightMode = mode; this.lightT0 = performance.now() / 1000; }
+  runLights() {
+    if (this.lightsRaf) cancelAnimationFrame(this.lightsRaf);
+    this.lightsRaf = 0;
+    if (!this.skin.lights || !this.el.lights) return;
+    let last = 0;
+    const loop = now => {
+      this.lightsRaf = requestAnimationFrame(loop);
+      if (document.hidden || !this.size || !this.host.isConnected || now - last < 33) return;
+      last = now; this.drawLights(now / 1000);
+    };
+    this.lightsRaf = requestAnimationFrame(loop);
+  }
+  drawLights(time) {
+    const L = this.skin.lights, S = this.size, ctx = this.el.lights.getContext('2d'), {R, rimW} = this.skin.rim(S);
+    const rr = R - rimW / 2, N = L.count, cx = S / 2, cy = S / 2, since = time - this.lightT0;
+    if (this.lightMode !== 'idle' && this.lightMode !== 'spin' && since > 4.5) this.lightMode = 'idle';
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, S, S); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < N; i++) {
+      const th = -Math.PI / 2 + (i + 0.5) / N * TAU, x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr;
+      const b = bulbLevel({mode: this.lightMode, since, time, rotation: this.R, i, count: N}), c = L.colors[i % L.colors.length];
+      const [r, g, bl] = [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)), gr = L.size * (3 + 2.2 * b);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, gr);
+      glow.addColorStop(0, `rgba(${r},${g},${bl},${0.55 * b})`); glow.addColorStop(1, `rgba(${r},${g},${bl},0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, gr, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(${Math.round(r + (255 - r) * 0.55 * b)},${Math.round(g + (255 - g) * 0.55 * b)},${Math.round(bl + (255 - bl) * 0.55 * b)},${0.3 + 0.7 * b})`;
+      ctx.beginPath(); ctx.arc(x, y, L.size, 0, TAU); ctx.fill();
     }
-    const sheen = ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r);
-    sheen.addColorStop(0,'rgba(255,255,255,.45)');
-    sheen.addColorStop(.45,'rgba(255,255,255,0)');
-    sheen.addColorStop(1,'rgba(0,0,0,.24)');
-    ctx.beginPath(); ctx.arc(cx,cy,r-2,0,2*Math.PI);
-    ctx.lineWidth=4; ctx.strokeStyle=sheen; ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, r * 0.17, 0, Math.PI * 2); ctx.fillStyle = v('--panel'); ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = v('--accent'); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  celebrate(kind) {
+    this.el.glow?.classList.add('on');
+    if (this.skin.lights) { this.setLights(kind === 'jackpot' ? 'jackpot' : kind === 'none' ? 'none' : 'win'); return; }
+    if (kind !== 'none' && !this.reduced && this.el.fx) this.confetti(kind === 'jackpot' ? 70 : 38);
+  }
+  confetti(count) {
+    const W = this.el.fx.width, ctx = this.el.fx.getContext('2d'), dpr = this.dpr, ox = W / 2, oy = W / 2 - (this.size / 2 - 24) * dpr;
+    const cols = [...new Set(this.colors.filter((c, i) => this.state.items[i].kind !== 'none')), this.skin.ui.accent];
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2, sp = (130 + Math.random() * 190) * dpr;
+      this.particles.push({x: ox, y: oy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: (3 + Math.random() * 3) * dpr,
+        c: cols[i % cols.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, life: 0, round: Math.random() < 0.45});
+    }
+    if (this.fxRunning) return;
+    this.fxRunning = true; let prev = performance.now();
+    const step = now => {
+      const dt = Math.min(0.04, (now - prev) / 1000); prev = now; ctx.clearRect(0, 0, W, W);
+      this.particles = this.particles.filter(p => (p.life += dt) < 1.5);
+      for (const p of this.particles) {
+        p.vy += 520 * dpr * dt; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        ctx.globalAlpha = Math.max(0, 1 - p.life / 1.5); ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.r * 0.7, 0, TAU); ctx.fill(); } else ctx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      if (this.particles.length) requestAnimationFrame(step); else { this.fxRunning = false; ctx.clearRect(0, 0, W, W); }
+    };
+    requestAnimationFrame(step);
   }
   textOn(hexColor) { return globalThis.WheelHostTheme.textOn(hexColor); }
   animateTo(idx) {   // чисто косметика: итог уже определён сервером
     return new Promise((resolve) => {
-      const TAU = Math.PI * 2, n = this.state.items.length, a = TAU / n;
-      const jitter = 0; // Land at the center, never stage a near miss.
-      const target = ((((-(idx + 0.5) * a + jitter) % TAU) + TAU) % TAU);
-      const cur = ((this.R % TAU) + TAU) % TAU;
-      const delta = ((target - cur + TAU) % TAU) + TAU * (5 + Math.floor(Math.random() * 2));
-      if (this.reduced) { this.R = target; this.draw(); resolve(); return; }
-      this.el.stage.classList.add('turning');
-      const pointer = this.root.querySelector('.pointer');
-      const start = this.R, dur = 3200, t0 = performance.now();
-      let lastTick = Math.floor(start / a), lastSound = -Infinity;
+      const n = this.state.items.length, a = TAU / n;
+      // Land at the centre, never stage a near miss.
+      if (this.reduced || this.skipSpin) { this.R = restingAngle(idx, n); this.setRot(); resolve(); return; }
+      const plan = spinPlan({from: this.R, index: idx, count: n, turns: 5 + Math.floor(Math.random() * 2)});
+      this.sound.spin(plan); // clicks are scheduled on the audio clock, not per frame
+      this.setLights?.('spin');
+      const pointer = this.el.pointer, flap = this.skin.flap ?? 14, t0 = performance.now();
+      let sector = Math.floor(this.R / a), pa = 0, pv = 0, prev = t0;
       const step = (now) => {
         try {
-          const t = Math.min(1, (now - t0) / dur);
-          const eased = 1 - (1 - t) ** 4 * (1 + 4 * t);
-          this.R = start + delta * eased;
-          this.draw();
-          const tick = Math.floor(this.R / a);
-          if (tick !== lastTick && !document.hidden) {
-            if (now - lastSound >= 40) { this.sound.tick(); lastSound = now; }
-            pointer.animate?.([{rotate:'-12deg'}, {rotate:'0deg'}], {duration:85});
-          }
-          lastTick = tick;
-          if (t < 1) requestAnimationFrame(step);
-          else resolve();
+          const t = (now - t0) / 1000, dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+          this.R = plan.at(Math.min(t, plan.duration)); this.setRot();
+          const k = Math.floor(this.R / a);
+          if (k !== sector) { pa = (k > sector ? -1 : 1) * flap; pv = 0; sector = k; } // the flapper is pushed back
+          pv += (-900 * pa - 30 * pv) * dt; pa += pv * dt;
+          if (pointer) pointer.style.transform = `rotate(${pa}deg)`;
+          if (t < plan.duration) { requestAnimationFrame(step); return; }
+          this.R = plan.final; this.setRot();
+          if (pointer) pointer.style.transform = '';
+          resolve();
         } catch { resolve(); } // Presentation failure must still reveal the recorded receipt.
       };
       requestAnimationFrame(step);
@@ -349,10 +423,13 @@ class PrizeWheel {
     if(res.items)this.state.items=res.items;
     const item = this.state.items[res.itemIndex];
     this.el.msg.textContent = 'Колесо крутится…';
+    this.el.glow?.classList.remove('on');
     this.emit('spin.started', { spinId: res.id, viewerId: this.viewerId, price: res.price });
     await this.animateTo(res.itemIndex).catch(() => {});
-    this.el.stage.classList.remove('turning');
-    if (!document.hidden) this.sound.land(item.kind !== 'none');
+    if (!document.hidden) this.sound.land(item.kind);
+    this.celebrate?.(item.kind);
+    // Let the highlighted sector and the rim show for a moment before the card covers the wheel.
+    if (!this.reduced && !document.hidden) await new Promise(r => setTimeout(r, 900));
     this.busy = false; if (this.el) this.el.reveal.disabled = false;
     this.showResult(item, res);
     // В продакшене сервер публикует «выпало» в чат с reveal_at = конец анимации, чтобы не спойлерить итог.
@@ -396,4 +473,4 @@ class PrizeWheel {
 }
 
 
-export {PrizeWheel, THEMES};
+export {PrizeWheel, SKINS};
