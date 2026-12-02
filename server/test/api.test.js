@@ -172,6 +172,8 @@ test('API колеса', async (t) => {
     const token = issueWidgetToken(PLATFORM.widget_secret, { wheel_id: wheel.id, viewer_id: 'wv' });
     const pub = await call('GET', `/v1/wheels/${wheel.id}/public`, undefined, { auth: token });
     assert.equal(pub.status, 200);
+    // виджет узнаёт особый приз по роли пункта
+    assert.deepEqual(pub.body.items.filter((i) => i.role === 'jackpot').map((i) => i.name), ['Особый номер (джекпот)']);
     const bad = await call('GET', '/v1/models/model-1/queue', undefined, { auth: token });
     assert.equal(bad.status, 403);
     const stale = await call('POST', '/v1/spins', { wheel_id: wheel.id, client_seed: 'seed-wv-0001', shown_price: 33 }, { auth: token });

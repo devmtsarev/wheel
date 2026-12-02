@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('./wheel.js',import.meta.url),'utf8');
-function setup(duplicate=false,themeTools){
+function setup(duplicate=false,themeTools,dataset={}){
   const classes=new Set(),attributes={},events=[],handlers={},keys={};let mounted=0;
   const messages=[],frameHandlers={};const frame={src:'',contentWindow:{postMessage:(value,origin)=>messages.push({value,origin})},focus(){},addEventListener:(type,fn)=>frameHandlers[type]=fn};
   const panel={classList:{toggle(k,on){on?classes.add(k):classes.delete(k);}},setAttribute(k,v){attributes[k]=v;}};
   const button={classList:{toggle(){}},setAttribute(){},focus(){}};
   const root={querySelector:s=>s==='iframe'?frame:s==='section'?panel:button,addEventListener:(n,fn)=>keys[n]=fn};
   const properties={},host={style:{setProperty:(key,value)=>properties[key]=value},dataset:{},attachShadow:()=>root,dispatchEvent:e=>events.push(e)};
-  const document={currentScript:{src:'https://widget.example/experience/embed/wheel.js',dataset:{}},head:{append(){}},querySelector:()=>duplicate?{}:null,createElement:tag=>tag==='script'?{}:host,body:{append(){mounted++;}}};
+  const document={currentScript:{src:'https://widget.example/experience/embed/wheel.js',dataset},head:{append(){}},querySelector:()=>duplicate?{}:null,createElement:tag=>tag==='script'?{}:host,body:{append(){mounted++;}}};
   vm.runInNewContext(source,{WheelHostTheme:themeTools,URL,document,location:{origin:'https://host.example'},window:{addEventListener:(n,fn)=>handlers[n]=fn},CustomEvent:class{constructor(type,options){this.type=type;Object.assign(this,options);}}});
   return {frame,messages,properties,frameHandlers,button,classes,attributes,events,handlers,keys,get mounted(){return mounted;}};
 }
@@ -26,4 +26,12 @@ test('host palette reaches only the widget origin on load, ready and live change
   m.handlers.message({...ready,origin:'https://other.example'});assert.equal(m.messages.length,1);
   m.handlers.message(ready);assert.equal(m.messages.length,2);
   change({background:'#111111',accent:'#cc88ee'});assert.equal(m.messages.at(-1).value.payload.accent,'#cc88ee');
+});
+
+test('the platform picks one skin for the site; unknown values fall back to the default',()=>{
+  const skinOf=dataset=>{const m=setup(false,undefined,dataset);m.button.onclick();return new URL(m.frame.src).searchParams.get('skin');};
+  assert.equal(skinOf({wheelSkin:'neon'}),'neon');
+  assert.equal(skinOf({wheelSkin:'velvet'}),'velvet');
+  assert.equal(skinOf({wheelSkin:'casino"><script>'}),null);
+  assert.equal(skinOf({}),null);
 });

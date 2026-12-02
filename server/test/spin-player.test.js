@@ -7,7 +7,7 @@ test('50 taps require one purchase and one explicit confirmation; disconnect cle
   const listeners = new Map(), elements = new Map(), receipts = [];
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector,{
-      classList:{toggle(){},add(){},remove(){}}, attributes:{}, hidden:true,
+      classList:{toggle(){},add(){},remove(){}}, attributes:{}, hidden:true, style:{},
       querySelector:element, setAttribute(k,v){this.attributes[k]=v;},focus(){},addEventListener(){},
     });
     return elements.get(selector);
@@ -52,22 +52,32 @@ test('50 taps require one purchase and one explicit confirmation; disconnect cle
 
 test('mute silences scheduled audio and survives reopening the player', async t => {
   const {spinSound} = await import('../../experience/player/spin-sound.js');
-  const memory = new Map(), notes = [], gains = [];
-  const param = () => ({value:1,setValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const {spinPlan} = await import('../../experience/player/spin-motion.js');
+  const memory = new Map(), starts = [], gains = [];
+  const param = () => ({value:1,setValueAtTime(){},exponentialRampToValueAtTime(){},setValueCurveAtTime(){}});
+  const node = extra => ({connect(){},disconnect(){},...extra});
   globalThis.localStorage = {getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
   globalThis.window = {AudioContext:class {
-    state='running';currentTime=1;
-    createGain(){const node={gain:param(),connect(){},disconnect(){}};gains.push(node);return node;}
-    createOscillator(){return {frequency:param(),connect(){},start(time){notes.push(time);},stop(){}};}
+    state='running';currentTime=1;sampleRate=8000;destination={};
+    createGain(){const n=node({gain:param()});gains.push(n);return n;}
+    createOscillator(){return node({frequency:param(),detune:param(),start(time){starts.push(time);},stop(){}});}
+    createBufferSource(){return node({start(time){starts.push(time);},stop(){}});}
+    createBiquadFilter(){return node({frequency:param(),Q:param()});}
+    createBuffer(){return {getChannelData:()=>new Float32Array(8)};}
   }};
   t.after(()=>{delete globalThis.localStorage;delete globalThis.window;});
   const sound = spinSound();
-  sound.unlock();sound.tick();sound.land(true);
-  assert.equal(notes.length,3);
+  assert.equal(sound.muted,false); // sound is on by default
+  sound.unlock();
+  const plan = spinPlan({from:0,index:2,count:8});
+  assert.equal(sound.spin(plan),true);
+  assert.ok(starts.length > plan.clicks.length); // every click plus the wind
+  sound.land('jackpot');
+  const scheduled = starts.length;
   sound.toggle();
   assert.equal(gains[0].gain.value,0);
-  sound.tick();sound.land(true);
-  assert.equal(notes.length,3);
+  assert.equal(sound.spin(plan),false); sound.land('prize');
+  assert.equal(starts.length,scheduled);
   assert.ok(spinSound().muted);
 });
 
@@ -85,25 +95,26 @@ test('SQLite ledger discards changes on error and preserves committed entries ac
   } finally {first.close();second.close();fs.rmSync(dir,{recursive:true,force:true});}
 });
 
-test('full motion ticks at sector boundaries and lands on the same sector as reduced motion', async t => {
+test('full motion schedules a click per boundary and lands on the same sector as reduced motion', async t => {
   const {PrizeWheel} = await import('../../experience/player/original-wheel.js');
   const frames = [];
   globalThis.requestAnimationFrame = fn => frames.push(fn);
   globalThis.document = {hidden:false};
   t.after(()=>{delete globalThis.requestAnimationFrame;delete globalThis.document;});
-  const wheel = {R:1.2,state:{items:Array(8)},el:{stage:{classList:{add(){}}}},
-    draw(){},sound:{tick(){ticks++;}},root:{querySelector:()=>({animate(){}})}};
-  let ticks=0;
+  let plan;
+  const wheel = {R:1.2,state:{items:Array(8)},el:{pointer:{style:{}}},skin:{flap:12},
+    setRot(){},setLights(){},sound:{spin(p){plan=p;}}};
   const start=performance.now();
   const done=PrizeWheel.prototype.animateTo.call(wheel,3);
   for(let ms=16;frames.length;ms+=16) frames.shift()(start+ms);
   await done;
+  const turned = wheel.R - 1.2, a = 2*Math.PI/8;
+  // one click for every sector boundary that passed the pointer, minus those merged at top speed
+  assert.ok(plan.clicks.length > 8 && plan.clicks.length <= Math.ceil(turned/a) + 2);
+  assert.ok(plan.clicks.every((c,i,all)=>i===0||c.t-all[i-1].t>=0.024));
   const angle = wheel.R % (2*Math.PI);
-  assert.ok(ticks>8);
   wheel.reduced=true;
-  const before=ticks;
   await PrizeWheel.prototype.animateTo.call(wheel,3);
   assert.ok(Math.abs(wheel.R-angle)<1e-9);
   assert.ok(Math.abs(wheel.R-(2*Math.PI-3.5*Math.PI/4))<1e-9);
-  assert.equal(ticks,before);
 });

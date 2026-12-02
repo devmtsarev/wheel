@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Колесо призов — три направления оформления</title>
+<style>
+:root{
+  --bg:#141719;--panel:#1d2124;--ink:#f2f1ec;--muted:#a3a8a4;--line:rgba(255,255,255,.12);
+  --accent:#c9e58a;--accent-ink:#1b2012;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);transition:background .3s,color .3s;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 24px 56px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px;font-weight:650;letter-spacing:-.01em}
+.lead{margin:0 0 22px;color:var(--muted);font-size:15px;line-height:1.5;max-width:760px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-bottom:22px}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grp>span{font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;cursor:pointer;min-height:34px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;outline-offset:2px}
+.sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--panel)}
+.snd{border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13px;border-radius:999px;padding:7px 12px;cursor:pointer;min-height:34px}
+input[type=range]{accent-color:var(--ink);width:110px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:1100px){.grid{grid-template-columns:1fr;max-width:460px;margin:0 auto}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px 18px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card header{display:flex;gap:10px;align-items:baseline}
+.card .tag{font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:2px 7px}
+.card h2{margin:0;font-size:19px;font-weight:650}
+.card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5}
+.holder{position:relative;display:flex;justify-content:center;padding:10px 0 4px}
+.stage{position:relative;touch-action:manipulation}
+.plate{position:absolute;inset:6px;border-radius:50%}
+.disc,.glow{position:absolute;left:0;top:0;will-change:transform}
+.glow{opacity:0;transition:opacity .35s ease;pointer-events:none}
+.glow.on{opacity:1}
+.glaze{position:absolute;border-radius:50%;pointer-events:none}
+.fx{position:absolute;pointer-events:none;left:-30%;top:-30%;width:160%;height:160%}
+.pointer{position:absolute;left:50%;top:0;pointer-events:none;z-index:3}
+.pointer svg{display:block}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font:inherit;line-height:1;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease}
+.hub .l{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.hub .p{font-size:26px;font-weight:750;font-variant-numeric:tabular-nums}
+.hub .u{font-size:11px;font-weight:500;opacity:.8}
+.hub:disabled{cursor:progress}
+.result{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.35;border:1px solid transparent;color:var(--muted)}
+.result.show{animation:rise .3s ease-out}
+.result b{color:var(--ink);font-weight:650}
+.result.special{border-color:#c0634f}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sound{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;line-height:1.5}
+.sound b{color:var(--ink);font-weight:600}
+.notes{margin-top:26px;border:1px solid var(--line);border-radius:18px;padding:16px 20px;background:var(--panel)}
+.notes h3{margin:0 0 8px;font-size:15px}
+.notes ul{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px;line-height:1.65}
+
+/* A — Керамика */
+.v-a .plate{box-shadow:0 18px 34px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.18)}
+.v-a .hub{border:5px solid var(--a-rim);background:radial-gradient(circle at 38% 30%,var(--a-hub-hi),var(--accent) 62%);color:var(--accent-ink);box-shadow:0 6px 14px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.12)}
+.v-a .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+/* B — Линия */
+.v-b .hub{border:0;background:var(--accent);color:var(--accent-ink)}
+.v-b .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.97)}
+.v-b .hub .p{font-size:32px}
+/* C1 — Пудра */
+.v-p .plate{box-shadow:0 16px 30px rgba(40,20,10,.22),0 3px 8px rgba(40,20,10,.12)}
+.v-p .hub{border:0;background:#fffaf4;color:#b05a49;box-shadow:0 4px 0 #e2d2c0,0 9px 16px rgba(0,0,0,.16)}
+.v-p .hub:active:not(:disabled){transform:translate(-50%,calc(-50% + 3px));box-shadow:0 1px 0 #e2d2c0,0 4px 8px rgba(0,0,0,.14)}
+.v-p .hub .p{color:#2e2424}.v-p .hub .u{color:#6f5f5a}
+/* C2 — Бархат */
+.v-v .plate{box-shadow:0 16px 34px rgba(0,0,0,.45),0 3px 8px rgba(0,0,0,.3)}
+.v-v .hub{border:0;background:#30272f;color:#e6a57e;box-shadow:0 4px 0 #140f14,0 9px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+.v-v .hub:active:not(:disabled){transform:translate(-50%,calc(-50% + 3px));box-shadow:0 1px 0 #140f14,0 4px 8px rgba(0,0,0,.3)}
+.v-v .hub .p{color:#f7efe8}.v-v .hub .u{color:#b9aab0}
+.lights{position:absolute;left:0;top:0;pointer-events:none}
+/* D — Неон */
+.v-n .plate{box-shadow:0 0 40px rgba(255,79,176,.25),0 16px 34px rgba(0,0,0,.5)}
+.v-n .hub{border:2px solid #ff4fb0;background:#0f0a16;color:#ffc2e6;box-shadow:0 0 16px rgba(255,79,176,.55),inset 0 0 14px rgba(127,107,255,.35)}
+.v-n .hub .p{color:#fff;text-shadow:0 0 8px #ff4fb0}.v-n .hub .l{text-shadow:0 0 6px #ff4fb0}
+.v-n .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+.v-n .result.special{border-color:#ff4fb0}
+/* E — Будуар */
+.v-o .plate{box-shadow:0 18px 36px rgba(0,0,0,.45),0 3px 8px rgba(0,0,0,.3)}
+.v-o .hub{border:2px solid #c9a46a;background:radial-gradient(circle at 38% 30%,#3a2328,#140a0d 70%);color:#e9cf9f;font-family:Georgia,"Times New Roman",serif;box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 0 0 4px #140a0d,inset 0 0 0 5px rgba(201,164,106,.5)}
+.v-o .hub .l{letter-spacing:.12em;font-weight:600}.v-o .hub .p{color:#f6e2bd;font-weight:600}
+.v-o .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+.v-o .result.special{border-color:#c9a46a}
+/* F — Полночь */
+.v-m .plate{box-shadow:0 0 36px rgba(120,150,255,.18),0 16px 34px rgba(0,0,0,.45)}
+.v-m .hub{border:0;background:radial-gradient(circle at 36% 30%,#ffffff,#dfe5f5 45%,#aab5d6);color:#1a2346;box-shadow:0 6px 16px rgba(0,0,0,.4),0 0 18px rgba(200,215,255,.35)}
+.v-m .hub .u{color:#46507a}
+.v-m .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+.v-m .result.special{border-color:#aab5d6}
+/* G — Кабаре */
+.v-k .plate{box-shadow:0 18px 36px rgba(0,0,0,.45)}
+.v-k .hub{border:3px solid #d8b56a;background:radial-gradient(circle at 38% 30%,#e0423f,#9e1519 72%);color:#fff1da;box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.25)}
+.v-k .hub .p{color:#fff}.v-k .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+.v-k .result.special{border-color:#d8b56a}
+/* C — Конфетти */
+.v-c .plate{box-shadow:0 14px 28px rgba(0,0,0,.22)}
+.v-c .hub{border:0;background:#fffaf2;color:#e0634b;box-shadow:0 5px 0 #e9d6bf,0 9px 16px rgba(0,0,0,.18)}
+.v-c .hub:active:not(:disabled){transform:translate(-50%,calc(-50% + 3px));box-shadow:0 2px 0 #e9d6bf,0 4px 8px rgba(0,0,0,.16)}
+.v-c .hub .p{color:#3b2b2b}
+.v-c .hub .u{color:#6b5856}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Колесо призов — варианты оформления</h1>
+  <p class="lead">C1 и C2 — вторая итерация варианта C. D–G — ночные и эстрадные направления со светом по ободу. Нажмите на центр колеса; исход и пропуск вращения задаются на панели.</p>
+
+  <div class="bar" role="group" aria-label="Настройки демо">
+    <div class="grp"><span>Сайт</span>
+      <div class="seg" id="mode"><button data-mode="dark" aria-pressed="true">Тёмный</button><button data-mode="light" aria-pressed="false">Светлый</button></div>
+    </div>
+    <div class="grp"><span>Исход</span>
+      <div class="seg" id="force"><button data-f="random" aria-pressed="true">Случайный</button><button data-f="prize" aria-pressed="false">Приз</button><button data-f="special" aria-pressed="false">Особый</button><button data-f="none" aria-pressed="false">Без приза</button></div>
+    </div>
+    <div class="grp"><span>Вращение</span>
+      <div class="seg" id="skip"><button data-skip="0" aria-pressed="true">Показывать</button><button data-skip="1" aria-pressed="false">Пропускать</button></div>
+    </div>
+    <div class="grp"><span>Звук</span><button class="snd" id="mute" aria-pressed="true">Вкл.</button><input type="range" id="vol" min="0" max="1" step="0.05" value="0.7" aria-label="Громкость"></div>
+  </div>
+
+  <div class="grid">
+    <section class="card v-p" data-variant="p">
+      <header><span class="tag">C1</span><h2>Пудра</h2></header>
+      <p>Приглушённые взрослые тона на светлой тарелке. Без иконок, узкие зазоры, сегменты почти до края: читается как колесо, а не как цветок.</p>
+      <div class="holder"><div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
+        <button class="hub" type="button" aria-label="Крутить колесо за 20 токенов"><span class="l">Крутить</span><span class="p">20</span><span class="u">токенов</span></button></div></div>
+      <div class="result" role="status" aria-live="polite">&nbsp;</div>
+      <div class="sound"><b>Звук:</b> щелчки и двойной пружинящий стук из C; при призе — колокольчик с мажорным трезвучием, при особом призе к нему добавляется октава сверху.</div>
+    </section>
+
+    <section class="card v-v" data-variant="v">
+      <header><span class="tag">C2</span><h2>Бархат</h2></header>
+      <p>Тот же рисунок в глубоких тонах: вино, охра, мох, слива, петроль. Для тёмных сайтов.</p>
+      <div class="holder"><div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
+        <button class="hub" type="button" aria-label="Крутить колесо за 20 токенов"><span class="l">Крутить</span><span class="p">20</span><span class="u">токенов</span></button></div></div>
+      <div class="result" role="status" aria-live="polite">&nbsp;</div>
+      <div class="sound"><b>Звук:</b> щелчки и двойной пружинящий стук из C; при призе — колокольчик с мажорным трезвучием, при особом призе к нему добавляется октава сверху.</div>
+    </section>
+
+    <section class="card v-n" data-variant="n">
+      <header><span class="tag">D</span><h2>Неон</h2></header>
+      <p>Ночной клуб: тёмное колесо, розовые и фиолетовые неоновые линии, бегущие светодиоды по ободу.</p>
+      <div class="holder"><div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
+        <button class="hub" type="button" aria-label="Крутить колесо за 20 токенов"><span class="l">Крутить</span><span class="p">20</span><span class="u">токенов</span></button></div></div>
+      <div class="result" role="status" aria-live="polite">&nbsp;</div>
+      <div class="sound"><b>Звук:</b> короткие электрические «блипы», при остановке глухой бас, при призе мягкий синтезаторный аккорд ми мажор с септимой.</div>
+    </section>
+    <section class="card v-o" data-variant="o">
+      <header><span class="tag">E</span><h2>Будуар</h2></header>
+      <p>Вино, чёрный лак и шампанское золото, подписи с засечками. По ободу тёплые лампочки: во время вращения бегут вслед за колесом, при выигрыше мигают.</p>
+      <div class="holder"><div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
+        <button class="hub" type="button" aria-label="Крутить колесо за 20 токенов"><span class="l">Крутить</span><span class="p">20</span><span class="u">токенов</span></button></div></div>
+      <div class="result" role="status" aria-live="polite">&nbsp;</div>
+      <div class="sound"><b>Звук:</b> щелчки и пружинящий стук из C, при призе бархатный аккорд электропиано до мажор с септимой.</div>
+    </section>
+    <section class="card v-m" data-variant="m">
+      <header><span class="tag">F</span><h2>Полночь</h2></header>
+      <p>Тёмно-синее ночное небо, серебро и жемчуг. По ободу мерцают звёзды, при вращении разгораются, при выигрыше вспыхивают.</p>
+      <div class="holder"><div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
+        <button class="hub" type="button" aria-label="Крутить колесо за 20 токенов"><span class="l">Крутить</span><span class="p">20</span><span class="u">токенов</span></button></div></div>
+      <div class="result" role="status" aria-live="polite">&nbsp;</div>
+      <div class="sound"><b>Звук:</b> лёгкие стеклянные щелчки, при призе колокольчики до мажор.</div>
+    </section>
+    <section class="card v-k" data-variant="k">
+      <header><span class="tag">G</span><h2>Кабаре</h2></header>
+      <p>Эстрада и варьете: красный лак, сливки и чёрный, крупные лампы по золотому ободу. Самый «шоу» вариант из всех.</p>
+      <div class="holder"><div class="stage"><div class="plate"></div><canvas class="disc"></canvas><canvas class="glow"></canvas><canvas class="lights"></canvas><div class="glaze"></div><canvas class="fx"></canvas><div class="pointer"></div>
+        <button class="hub" type="button" aria-label="Крутить колесо за 20 токенов"><span class="l">Крутить</span><span class="p">20</span><span class="u">токенов</span></button></div></div>
+      <div class="result" role="status" aria-live="polite">&nbsp;</div>
+      <div class="sound"><b>Звук:</b> плотные щелчки, при остановке пружинящий стук, при призе маримба и короткий аккорд до мажор.</div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <h3>Как устроено</h3>
+    <ul>
+      <li>«Пропускать» на панели сразу ставит колесо на выпавший сектор и играет звук остановки и результата — удобно сравнивать финалы.</li>
+      <li>Свет по ободу закреплён на неподвижной раме: в покое он медленно дышит, при вращении бежит вслед за колесом, при призе мигает, при особом призе пробегает волной, при «Без приза» гаснет.</li>
+      <li>Иконок нет: призы у каждой модели свои. Подпись выпавшего сектора у указателя всегда горизонтальна.</li>
+      <li>Палитры свои, не из цветов сайта; виджет может выбирать вариант по фону сайта.</li>
+      <li>Остановка всегда в центре сектора. Щелчки расписаны по часам звуковой системы; в Safari звук смешивается со звуком эфира и молчит в беззвучном режиме.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+'use strict';
+const TAU = Math.PI * 2;
+const ITEMS = [
+  {label:'Спасибо',     title:'Спасибо в чат',               icon:'heart',    w:17.6},
+  {label:'Поцелуй',     title:'Воздушный поцелуй',           icon:'kiss',     w:16},
+  {label:'Комплимент',  title:'Комплимент зрителю',          icon:'bubble',   w:13.6},
+  {label:'Вопрос',      title:'Ответ на любой вопрос',       icon:'question', w:10.4},
+  {label:'Песня',       title:'Песня (куплет)',              icon:'note',     w:8.8},
+  {label:'Танец',       title:'Танец, 1 минута',             icon:'sparkle',  w:7.2},
+  {label:'Новый образ', title:'Смена образа',                icon:'hanger',   w:4.8},
+  {label:'Особый приз', title:'Особый номер на выбор зрителя', icon:'gift',   w:1.6, kind:'special'},
+  {label:'Без приза',   title:'В этот раз без приза',        icon:'none',     w:20,  kind:'none'},
+];
+const ICONS = {
+  heart:'M12 19.5s-7-4.3-7-9.7A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.2c0 5.4-7 9.7-7 9.7z',
+  kiss:'M4.5 12.5c2.2-3.4 4-3.6 5.4-2.3.9.8 1.4.8 2.2 0 1.4-1.3 3.2-1.1 5.4 2.3-2.4 3-4.6 4.2-6.5 4.2s-4.1-1.2-6.5-4.2z M4.5 12.5h15',
+  bubble:'M5.5 5.5h13a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3v-3h-1A1.5 1.5 0 0 1 4 15V7a1.5 1.5 0 0 1 1.5-1.5z',
+  question:'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6 M12 16.6v.1',
+  note:'M9 17.5V6.5l10-2v11 M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z',
+  sparkle:'M11 3.5l1.7 4.6 4.6 1.7-4.6 1.7L11 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z M17.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+  hanger:'M10 6.5a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.1V10 M12 10l-8 5.6c-.6.4-.3 1.4.4 1.4h15.2c.7 0 1-1 .4-1.4z',
+  gift:'M4.5 10h15v9.5h-15z M3.5 7h17v3h-17z M12 7v12.5 M12 7c-1.2-2.6-4.6-3.2-4.6-1.3S10.3 7 12 7c1.7 0 4.6.6 4.6-1.3S13.2 4.4 12 7',
+  none:'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z M8.5 12h7',
+};
+const PATHS = Object.fromEntries(Object.entries(ICONS).map(([k, d]) => [k, new Path2D(d)]));
+
+// ---------- colour helpers ----------
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16));
+const toHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => toHex(rgb(a).map((v, i) => v * (1 - t) + rgb(b)[i] * t));
+function lum(h){ const c = rgb(h).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return c[0]*.2126 + c[1]*.7152 + c[2]*.0722; }
+const contrast = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+const inkOn = (c, dark = '#1b1f1d', light = '#ffffff') => contrast(c, dark) >= contrast(c, light) ? dark : light;
+function toHsl(h){ let [r,g,b] = rgb(h).map(v => v/255); const mx = Math.max(r,g,b), mn = Math.min(r,g,b); let hh = 0, s = 0; const l = (mx+mn)/2;
+  if (mx !== mn){ const d = mx - mn; s = l > .5 ? d/(2-mx-mn) : d/(mx+mn);
+    hh = mx === r ? (g-b)/d + (g<b?6:0) : mx === g ? (b-r)/d + 2 : (r-g)/d + 4; hh *= 60; }
+  return [hh, s, l]; }
+function hsl(h, s, l){ h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  const k = n => (n + h/30) % 12, a = s * Math.min(l, 1-l), f = n => l - a * Math.max(-1, Math.min(k(n)-3, 9-k(n), 1));
+  return toHex([f(0)*255, f(8)*255, f(4)*255]); }
+
+// ---------- theme ----------
+const ACCENTS = [
+  {name:'Лайм', hex:'#c9e58a'}, {name:'Фиалка', hex:'#7c66f2'}, {name:'Терракота', hex:'#d4704a'}, {name:'Морская', hex:'#2fa39a'},
+];
+const MODES = {
+  dark:  {bg:'#141719', panel:'#1d2124', ink:'#f2f1ec', muted:'#a3a8a4', line:'rgba(255,255,255,.12)'},
+  light: {bg:'#f4f1eb', panel:'#ffffff', ink:'#1c1f1d', muted:'#61665f', line:'rgba(0,0,0,.10)'},
+};
+const state = {mode:'dark', accent:ACCENTS[0].hex, force:'random', skip:false};
+try { const s = JSON.parse(localStorage.getItem('wheel-styles.ui') || '{}'); Object.assign(state, s); } catch {}
+
+function theme(){
+  const m = MODES[state.mode], dark = state.mode === 'dark', acc = state.accent;
+  return {...m, dark, accent:acc, accentInk:inkOn(acc, '#16190f', '#ffffff')};
+}
+
+// ---------- sound ----------
+const note = semis => 440 * 2 ** (semis / 12); // from A4
+const SOUND = {
+  a:{clickHz:2300, clickQ:5,  clickLen:.022, clickGain:2.6, bodyHz:820, bodyLen:.03, bodyMix:.18,
+     whoosh:.045, thunkHz:150, thunkGain:.5, timbre:'marimba', arp:.09,
+     prize:[note(0), note(4), note(7)], special:[note(0), note(4), note(7), note(12)], none:[note(-5)]},
+  b:{clickHz:4200, clickQ:2.2, clickLen:.009, clickGain:1.5, bodyHz:0,
+     whoosh:.012, thunkHz:210, thunkGain:.22, timbre:'bell', arp:.12,
+     prize:[note(7), note(14)], special:[note(7), note(11), note(14), note(19)], none:[note(2)]},
+  c:{clickHz:1250, clickQ:7,  clickLen:.032, clickGain:3.2, bodyHz:430, bodyLen:.045, bodyMix:.26,
+     whoosh:.035, thunkHz:110, thunkGain:.55, bounce:true, timbre:'kalimba', arp:.085,
+     prize:[note(-2), note(2), note(5)], special:[note(-2), note(2), note(5), note(10)], none:[note(-7)]},
+};
+SOUND.c2 = {...SOUND.c, timbre:'bell', arp:.11,
+  prize:[note(7), note(11), note(14)], special:[note(7), note(11), note(14), note(19)], none:[note(2)]};
+SOUND.n = {clickHz:0, blip:1900, clickLen:.02, clickGain:.5, whoosh:.03, thunkHz:80, thunkGain:.6, timbre:'synth', arp:.07,
+  prize:[note(-5), note(-1), note(2), note(6)], special:[note(-5), note(-1), note(2), note(6), note(9)], none:[note(-5)]};
+SOUND.o = {...SOUND.c, timbre:'rhodes', arp:.1, prize:[note(-9), note(-5), note(-2), note(2)], special:[note(-9), note(-5), note(-2), note(2), note(5)], none:[note(-9)]};
+SOUND.k = {...SOUND.c, clickGain:3.6, timbre:'marimba', arp:.075, prize:[note(-9), note(-5), note(-2), note(3)], special:[note(-9), note(-5), note(-2), note(3), note(7), note(10)], none:[note(-14)]};
+SOUND.m = {...SOUND.c, clickHz:2700, clickQ:4, clickLen:.016, clickGain:2.2, bodyHz:0, bounce:false, timbre:'bell', arp:.13,
+  prize:[note(3), note(7), note(10)], special:[note(3), note(7), note(10), note(15)], none:[note(-2)]};
+const Audio = (() => {
+  let ctx, master, noise, muted = false, volume = .7;
+  try { muted = localStorage.getItem('wheel-styles.muted') === '1'; const v = localStorage.getItem('wheel-styles.vol'); if (v != null) volume = +v; } catch {}
+  function ensure(){
+    if (!ctx){
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
+      try { ctx = new AC(); } catch { return null; }
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+      master = ctx.createGain(); master.gain.value = muted ? 0 : volume * .55;
+      master.connect(comp); comp.connect(ctx.destination);
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+  function env(g, t, peak, attack, len){ g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, peak), t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len); }
+  function click(bus, t, gain, p){
+    if (p.blip){
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+      const f = p.blip * (1 + (Math.random() - .5) * .06);
+      o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .55, t + p.clickLen);
+      env(g, t, gain * p.clickGain, .001, p.clickLen); o.connect(g); g.connect(bus); o.start(t); o.stop(t + p.clickLen + .02);
+      return;
+    }
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = p.clickHz * (1 + (Math.random() - .5) * .14); bp.Q.value = p.clickQ;
+    const g = ctx.createGain(); env(g, t, gain * p.clickGain * (0.85 + Math.random() * .3), .0012, p.clickLen);
+    src.connect(bp); bp.connect(g); g.connect(bus); src.start(t, Math.random() * .8, p.clickLen + .02);
+    if (p.bodyHz){
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
+      const f = p.bodyHz * (1 + (Math.random() - .5) * .08);
+      o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .7, t + p.bodyLen);
+      env(og, t, gain * p.bodyMix, .002, p.bodyLen); o.connect(og); og.connect(bus); o.start(t); o.stop(t + p.bodyLen + .02);
+    }
+  }
+  function whoosh(bus, t, dur, curve, p){
+    if (!p.whoosh) return;
+    const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .9;
+    const g = ctx.createGain(); g.gain.value = .0001;
+    const gc = new Float32Array(curve.length), fc = new Float32Array(curve.length);
+    curve.forEach((v, i) => { gc[i] = Math.max(.0001, p.whoosh * v ** 1.6); fc[i] = 220 + 1100 * v; });
+    g.gain.setValueCurveAtTime(gc, t, dur); bp.frequency.setValueCurveAtTime(fc, t, dur);
+    src.connect(bp); bp.connect(g); g.connect(bus); src.start(t); src.stop(t + dur + .05);
+  }
+  function thunk(bus, t, p, level = 1){
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(p.thunkHz, t); o.frequency.exponentialRampToValueAtTime(p.thunkHz * .55, t + .12);
+    env(g, t, p.thunkGain * level, .004, .18); o.connect(g); g.connect(bus); o.start(t); o.stop(t + .2);
+    const n = ctx.createBufferSource(); n.buffer = noise; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    const ng = ctx.createGain(); env(ng, t, .35 * p.thunkGain * level, .002, .06); n.connect(lp); lp.connect(ng); ng.connect(bus); n.start(t, Math.random() * .5, .08);
+  }
+  function tone(bus, t, f, gain, timbre){
+    if (timbre === 'synth'){
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2;
+      lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(2600, t + .15); lp.frequency.exponentialRampToValueAtTime(700, t + 1.6);
+      const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain * .45, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + 1.8);
+      for (const d of [-7, 7]){ const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + 1.9); }
+      lp.connect(g); g.connect(bus); return;
+    }
+    const parts = timbre === 'rhodes' ? [[1, 1, 1.7, 'sine'], [2, .2, .55, 'sine'], [3.01, .05, .18, 'sine'], [7.1, .05, .04, 'sine']]
+                : timbre === 'marimba' ? [[1, 1, .9, 'sine'], [4, .16, .1, 'sine'], [10, .03, .04, 'sine']]
+                : timbre === 'bell'    ? [[1, 1, 1.5, 'sine'], [2.76, .14, .45, 'sine'], [5.4, .05, .18, 'sine']]
+                :                        [[1, 1, .7, 'triangle'], [5.9, .08, .07, 'sine']];
+    parts.forEach(([mul, amp, len, type]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f * mul;
+      env(g, t, gain * amp, .004, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + .05);
+    });
+  }
+  return {
+    ensure,
+    get muted(){ return muted; }, get volume(){ return volume; },
+    setMuted(v){ muted = v; try { localStorage.setItem('wheel-styles.muted', v ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(v ? 0 : volume * .55, ctx.currentTime, .02); if (!v) ensure(); },
+    setVolume(v){ volume = v; try { localStorage.setItem('wheel-styles.vol', String(v)); } catch {} if (master && !muted) master.gain.setTargetAtTime(v * .55, ctx.currentTime, .02); },
+    // Schedule a whole spin on the audio clock. visual time 0 = now.
+    play(profile, plan){
+      if (!ctx || ctx.state !== 'running') return null;
+      const bus = ctx.createGain(); bus.connect(master);
+      const lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+      const base = ctx.currentTime + .03 - Math.min(lat, .025), at = s => base + s;
+      if (plan.velocity) whoosh(bus, at(0), plan.duration, plan.velocity, profile);
+      for (const c of plan.clicks) click(bus, at(c.t), c.gain, profile);
+      thunk(bus, at(plan.duration), profile, 1);
+      if (profile.bounce) thunk(bus, at(plan.duration + .11), profile, .45);
+      const notes = profile[plan.outcome], quiet = plan.outcome === 'none';
+      notes.forEach((f, i) => tone(bus, at(plan.duration + .1 + i * profile.arp), f, quiet ? .07 : (plan.outcome === 'special' ? .2 : .17), profile.timbre));
+      return { stop(){ try { bus.gain.setValueAtTime(0, ctx.currentTime); setTimeout(() => bus.disconnect(), 50); } catch {} } };
+    },
+  };
+})();
+
+// ---------- geometry ----------
+function wedge(ctx, cx, cy, rIn, rOut, a0, a1, gap){
+  const go = gap / 2 / rOut, gi = rIn > 0 ? gap / 2 / rIn : 0;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rOut, a0 + go, a1 - go);
+  if (rIn > 0) ctx.arc(cx, cy, rIn, a1 - gi, a0 + gi, true);
+  else ctx.lineTo(cx, cy);
+  ctx.closePath();
+}
+// Rounded wedge: fill an inset wedge and stroke it with a round join of the same paint.
+function roundWedge(ctx, cx, cy, rIn, rOut, a0, a1, gap, rad, paint){
+  wedge(ctx, cx, cy, rIn ? rIn + rad : 0, rOut - rad, a0, a1, gap + rad * 2);
+  ctx.fillStyle = paint; ctx.fill();
+  ctx.lineJoin = 'round'; ctx.lineWidth = rad * 2; ctx.strokeStyle = paint; ctx.stroke();
+}
+function icon(ctx, name, x, y, size, color, rot){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); const k = size / 24; ctx.scale(k, k); ctx.translate(-12, -12);
+  ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.stroke(PATHS[name]); ctx.restore();
+}
+// Labels are tangential: upright when the sector sits under the pointer at the top.
+function labels(ctx, cx, cy, n, opts){
+  const a = TAU / n, {rText, rIcon, iconSize, colorOf, maxW, base, weight = 600, family = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif', glow = 0} = opts;
+  let font = base;
+  ctx.font = `${weight} ${font}px ${family}`;
+  const widest = Math.max(...ITEMS.flatMap(it => it.label.split(' ').map(w => ctx.measureText(w).width)));
+  if (widest > maxW) font = Math.max(9, Math.floor(font * maxW / widest));
+  ctx.font = `${weight} ${font}px ${family}`;
+  ITEMS.forEach((it, i) => {
+    const phi = (i + .5) * a; // clockwise from top
+    const col = colorOf(i);
+    const lines = it.label.split(' ');
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(phi);
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (glow){ ctx.shadowColor = col; ctx.shadowBlur = glow; }
+    lines.forEach((ln, j) => ctx.fillText(ln, 0, -rText + (j - (lines.length - 1) / 2) * (font + 2)));
+    ctx.restore();
+    const ix = cx + Math.sin(phi) * rIcon, iy = cy - Math.cos(phi) * rIcon;
+    if (!opts.noIcons) icon(ctx, it.icon, ix, iy, iconSize, col, phi);
+  });
+}
+
+// ---------- variants ----------
+function sectorsA(t){
+  const [h, s] = toHsl(t.accent), sat = Math.max(.22, Math.min(.6, s * .6));
+  const L = t.dark ? [.62, .76, .48] : [.72, .85, .58];
+  const tones = [hsl(h, sat, L[0]), hsl(h + 20, sat * .8, L[1]), hsl(h - 16, sat, L[2])];
+  return ITEMS.map((it, i) => it.kind === 'none' ? (t.dark ? '#3a3f3c' : '#e6e1d8') : it.kind === 'special' ? hsl(h + 28, Math.max(.45, s), t.dark ? .66 : .62) : tones[i % 3]);
+}
+function sectorsB(t){
+  return ITEMS.map((it, i) => it.kind === 'none' ? t.panel : it.kind === 'special' ? t.accent : mix(t.panel, t.accent, i % 2 ? .44 : .24));
+}
+const CANDY = ['#ffb3a0', '#ffd88c', '#a9e1c6', '#c9b8f4', '#a8d2f6'];
+function sectorsC(){ return ITEMS.map((it, i) => it.kind === 'none' ? '#f6ecde' : it.kind === 'special' ? '#ff8b73' : CANDY[i % CANDY.length]); }
+
+const pin = (c, d) => `<svg width="34" height="48" viewBox="0 0 34 48" aria-hidden="true"><path d="M17 46c-3-8-8-14-8-20h16c0 6-5 12-8 20z" fill="${d}"/><circle cx="17" cy="15" r="13" fill="${c}"/><circle cx="17" cy="15" r="13" fill="none" stroke="rgba(0,0,0,.14)"/><circle cx="12.5" cy="10.5" r="3.4" fill="rgba(255,255,255,.4)"/></svg>`;
+function softWheel(o){
+  return {
+    hub:.3, flap:17, sound:'c2', glowColor:o.glow, glowStroke:o.stroke,
+    colors:() => ITEMS.map((it, i) => it.kind === 'none' ? o.none : it.kind === 'special' ? o.special : o.tones[i % o.tones.length]),
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, R = S / 2 - 6, n = ITEMS.length, a = TAU / n, rIn = R * o.rIn, rOut = R * o.rOut;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = o.plate; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = o.edge; ctx.beginPath(); ctx.arc(cx, cy, R - 1, 0, TAU); ctx.stroke();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a;
+        if (it.kind === 'none'){
+          roundWedge(ctx, cx, cy, rIn, rOut, a0, a1, o.gap, o.rad, cols[i]);
+          wedge(ctx, cx, cy, rIn + 7, rOut - 7, a0, a1, o.gap + 14); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.strokeStyle = o.dash; ctx.stroke(); ctx.setLineDash([]);
+        } else {
+          const g = ctx.createRadialGradient(cx, cy, rIn, cx, cy, rOut);
+          g.addColorStop(0, mix(cols[i], '#ffffff', o.lift)); g.addColorStop(1, cols[i]);
+          roundWedge(ctx, cx, cy, rIn, rOut, a0, a1, o.gap, o.rad, g);
+        }
+      });
+      const rText = R * .73;
+      labels(ctx, cx, cy, n, {noIcons:true, rText, rIcon:0, iconSize:0, maxW:2 * rText * Math.sin(a / 2) * .84, base:Math.round(S * .05), weight:650,
+        colorOf:i => ITEMS[i].kind === 'none' ? o.noneInk : ITEMS[i].kind === 'special' ? o.specialInk : o.ink});
+    },
+    face(S){ const R = S / 2 - 6; return {rIn:R * o.rIn, rOut:R * o.rOut, gap:o.gap}; },
+    pointer(){ return pin(o.pin, o.pinDark); },
+    pointerPivot:'17px 15px', pointerTop:-16,
+    glaze:o.glaze,
+  };
+}
+function litBase(S){ const R = S / 2 - 6, rimW = R * .13; return {R, rimW, F: R - rimW}; }
+function spokes(ctx, cx, cy, n, r0, r1, styleOf, lw, blur){
+  const a = TAU / n;
+  for (let i = 0; i < n; i++){ const th = -Math.PI / 2 + i * a, st = styleOf(i);
+    ctx.save(); ctx.strokeStyle = st; ctx.lineWidth = lw; ctx.lineCap = 'round'; if (blur){ ctx.shadowColor = st; ctx.shadowBlur = blur; }
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(th) * r0, cy + Math.sin(th) * r0); ctx.lineTo(cx + Math.cos(th) * r1, cy + Math.sin(th) * r1); ctx.stroke(); ctx.restore(); }
+}
+const VARIANTS = {
+  n: {
+    hub:.3, flap:12, glowColor:'#ff4fb0', glowStroke:'#ffd1ec',
+    lights:{count:32, colors:['#ff4fb0', '#8f7bff'], size:2.2},
+    colors:() => ITEMS.map((it, i) => it.kind === 'none' ? '#09070d' : it.kind === 'special' ? '#ff3fa4' : (i % 2 ? '#1d1233' : '#2b0f2c')),
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, {R, rimW, F} = litBase(S), n = ITEMS.length, a = TAU / n;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = '#0a0710'; ctx.fill();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a; wedge(ctx, cx, cy, 0, F, a0, a1, 0);
+        if (it.kind === 'special'){ const g = ctx.createRadialGradient(cx, cy, F * .2, cx, cy, F); g.addColorStop(0, '#ff8fd0'); g.addColorStop(1, '#c4127a'); ctx.fillStyle = g; }
+        else { const g = ctx.createRadialGradient(cx, cy, F * .2, cx, cy, F); g.addColorStop(0, mix(cols[i], '#000000', .4)); g.addColorStop(1, cols[i]); ctx.fillStyle = g; }
+        ctx.fill();
+      });
+      spokes(ctx, cx, cy, n, F * .32, F - 1, i => i % 2 ? '#a08cff' : '#ff5fb8', 1.6, 10);
+      for (const [r, c, w] of [[F + 1, '#ff4fb0', 2.2], [R - 2, '#8f7bff', 1.6]]){ ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.shadowColor = c; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke(); ctx.restore(); }
+      labels(ctx, cx, cy, n, {noIcons:true, rText:F * .72, rIcon:0, iconSize:0, maxW:2 * F * .72 * Math.sin(a / 2) * .84, base:Math.round(S * .048), weight:650, glow:7,
+        colorOf:i => ITEMS[i].kind === 'none' ? '#7d7290' : ITEMS[i].kind === 'special' ? '#2a0016' : (i % 2 ? '#d9cfff' : '#ffc6e8')});
+    },
+    face(S){ return {rIn:0, rOut:litBase(S).F, gap:0}; },
+    pointer(){ return `<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true" style="filter:drop-shadow(0 0 6px #ff4fb0)"><path d="M15 37L5 13a10 10 0 1 1 20 0z" fill="#170b1c" stroke="#ff5fb8" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="12" r="3.5" fill="#ffd1ec"/></svg>`; },
+    pointerPivot:'15px 12px', pointerTop:-13,
+  },
+  o: {
+    hub:.3, flap:14, glowColor:'rgba(233,207,159,.85)', glowStroke:'#f3dcb6',
+    lights:{count:24, colors:['#ffd59a'], size:3.1},
+    colors:() => ITEMS.map((it, i) => it.kind === 'none' ? '#120a0d' : it.kind === 'special' ? '#d9b77e' : ['#6b1a2c', '#2e0d17', '#8a3344'][i % 3]),
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, {R, rimW, F} = litBase(S), n = ITEMS.length, a = TAU / n;
+      const lac = ctx.createRadialGradient(cx, cy, F, cx, cy, R); lac.addColorStop(0, '#120a0c'); lac.addColorStop(.5, '#2a1a1e'); lac.addColorStop(1, '#0d0708');
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = lac; ctx.fill();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a; wedge(ctx, cx, cy, 0, F, a0, a1, 0);
+        const g = it.kind === 'special' ? ctx.createLinearGradient(cx - F, cy - F, cx + F, cy + F) : ctx.createRadialGradient(cx, cy, F * .15, cx, cy, F);
+        if (it.kind === 'special'){ g.addColorStop(0, '#f6dca6'); g.addColorStop(.5, '#d2ac6c'); g.addColorStop(1, '#9e7440'); }
+        else { g.addColorStop(0, mix(cols[i], '#ffffff', .07)); g.addColorStop(1, mix(cols[i], '#000000', .18)); }
+        ctx.fillStyle = g; ctx.fill();
+        if (it.kind === 'none'){ wedge(ctx, cx, cy, F * .33, F - 8, a0, a1, 16); ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(201,164,106,.45)'; ctx.stroke(); ctx.setLineDash([]); }
+      });
+      spokes(ctx, cx, cy, n, 0, F, () => 'rgba(214,180,120,.85)', 1.3, 0);
+      for (const [r, w] of [[F + .5, 2], [R - 1.2, 1.4]]){ ctx.strokeStyle = '#c9a46a'; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke(); }
+      labels(ctx, cx, cy, n, {noIcons:true, rText:F * .72, rIcon:0, iconSize:0, maxW:2 * F * .72 * Math.sin(a / 2) * .84, base:Math.round(S * .052), weight:600, family:'Georgia,"Times New Roman",serif',
+        colorOf:i => ITEMS[i].kind === 'none' ? '#a3826f' : ITEMS[i].kind === 'special' ? '#3a1d10' : '#f3dcb6'});
+    },
+    face(S){ return {rIn:0, rOut:litBase(S).F, gap:0}; },
+    pointer(){ return pin('#e2c07f', '#9c7642'); },
+    pointerPivot:'17px 15px', pointerTop:-16,
+    glaze:'radial-gradient(circle at 30% 24%,rgba(255,235,210,.14),rgba(255,255,255,0) 46%)',
+  },
+  k: {
+    hub:.3, flap:16, glowColor:'rgba(255,220,150,.9)', glowStroke:'#fff4dc',
+    lights:{count:20, colors:['#fff0c8'], size:4},
+    colors:() => ITEMS.map((it, i) => it.kind === 'none' ? '#1a1414' : it.kind === 'special' ? '#e2bf72' : ['#b3191d', '#f3e6cf', '#22191a'][i % 3]),
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, R = S / 2 - 6, rimW = R * .13, F = R - rimW, n = ITEMS.length, a = TAU / n;
+      const rim = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R); rim.addColorStop(0, '#f1d590'); rim.addColorStop(.5, '#b98a3e'); rim.addColorStop(1, '#7c5a22');
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = rim; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, R - rimW * .18, 0, TAU); ctx.fillStyle = '#2a1a12'; ctx.fill();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a; wedge(ctx, cx, cy, 0, F, a0, a1, 0);
+        const g = ctx.createRadialGradient(cx, cy, F * .15, cx, cy, F);
+        if (it.kind === 'special'){ g.addColorStop(0, '#fbe3a6'); g.addColorStop(1, '#c49a4c'); }
+        else { g.addColorStop(0, mix(cols[i], '#ffffff', .1)); g.addColorStop(1, mix(cols[i], '#000000', .12)); }
+        ctx.fillStyle = g; ctx.fill();
+        if (it.kind === 'none'){ wedge(ctx, cx, cy, F * .33, F - 8, a0, a1, 16); ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(216,181,106,.5)'; ctx.stroke(); ctx.setLineDash([]); }
+      });
+      spokes(ctx, cx, cy, n, 0, F, () => '#d8b56a', 1.6, 0);
+      ctx.strokeStyle = '#d8b56a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, F + 1, 0, TAU); ctx.stroke();
+      labels(ctx, cx, cy, n, {noIcons:true, rText:F * .72, rIcon:0, iconSize:0, maxW:2 * F * .72 * Math.sin(a / 2) * .84, base:Math.round(S * .05), weight:750,
+        colorOf:i => ITEMS[i].kind === 'none' ? '#a08f80' : ITEMS[i].kind === 'special' ? '#3b240c' : ['#fff1da', '#7a1214', '#f3e6cf'][i % 3]});
+    },
+    face(S){ return {rIn:0, rOut:litBase(S).F, gap:0}; },
+    pointer(){ return pin('#e0423f', '#8f1216'); },
+    pointerPivot:'17px 15px', pointerTop:-16,
+    glaze:'radial-gradient(circle at 30% 24%,rgba(255,255,255,.18),rgba(255,255,255,0) 46%)',
+  },
+  m: {
+    hub:.3, flap:14, glowColor:'rgba(200,215,255,.9)', glowStroke:'#ffffff',
+    lights:{count:36, colors:['#f2f5ff', '#bcd0ff'], size:1.7, twinkle:true},
+    colors:() => ITEMS.map((it, i) => it.kind === 'none' ? '#0c1330' : it.kind === 'special' ? '#e3e8f7' : ['#172350', '#26397a', '#1d2c61'][i % 3]),
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, {R, rimW, F} = litBase(S), n = ITEMS.length, a = TAU / n;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = '#0a0f26'; ctx.fill();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a; wedge(ctx, cx, cy, 0, F, a0, a1, 0);
+        const g = ctx.createRadialGradient(cx, cy, F * .15, cx, cy, F);
+        if (it.kind === 'special'){ g.addColorStop(0, '#ffffff'); g.addColorStop(.6, '#dfe5f5'); g.addColorStop(1, '#a3afd2'); }
+        else { g.addColorStop(0, mix(cols[i], '#ffffff', .06)); g.addColorStop(1, mix(cols[i], '#000000', .12)); }
+        ctx.fillStyle = g; ctx.fill();
+        if (it.kind === 'none'){ wedge(ctx, cx, cy, F * .33, F - 8, a0, a1, 16); ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(190,205,255,.35)'; ctx.stroke(); ctx.setLineDash([]); }
+      });
+      spokes(ctx, cx, cy, n, 0, F, () => 'rgba(190,205,255,.35)', 1.2, 0);
+      ctx.strokeStyle = 'rgba(200,212,245,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, F + .5, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(200,212,245,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R - 1, 0, TAU); ctx.stroke();
+      labels(ctx, cx, cy, n, {noIcons:true, rText:F * .72, rIcon:0, iconSize:0, maxW:2 * F * .72 * Math.sin(a / 2) * .84, base:Math.round(S * .048), weight:600,
+        colorOf:i => ITEMS[i].kind === 'none' ? '#7480a8' : ITEMS[i].kind === 'special' ? '#1a2140' : '#e6ecff'});
+    },
+    face(S){ return {rIn:0, rOut:litBase(S).F, gap:0}; },
+    pointer(){ return pin('#e6ebf8', '#8e9abb'); },
+    pointerPivot:'17px 15px', pointerTop:-16,
+    glaze:'radial-gradient(circle at 30% 24%,rgba(220,230,255,.12),rgba(255,255,255,0) 46%)',
+  },
+  p: softWheel({plate:'#f6efe7', edge:'rgba(90,60,40,.08)', tones:['#d4a29b', '#d8bf98', '#a9b9a1', '#b3a0bc', '#9fb1c3'],
+    special:'#b05a49', specialInk:'#fff8f2', none:'#ebe2d7', dash:'rgba(80,60,50,.35)', ink:'#2e2424', noneInk:'#75655f',
+    rIn:.3, rOut:.955, gap:4, rad:5, lift:.14, pin:'#c0634f', pinDark:'#8f4436', glow:'rgba(176,90,73,.7)', stroke:'#ffffff',
+    glaze:'radial-gradient(circle at 30% 24%,rgba(255,255,255,.34),rgba(255,255,255,0) 46%)'}),
+  v: softWheel({plate:'#211b22', edge:'rgba(255,255,255,.07)', tones:['#7b4150', '#94703f', '#4e6a55', '#5b4a76', '#37596b'],
+    special:'#d08a63', specialInk:'#231a17', none:'#2b242c', dash:'rgba(255,255,255,.28)', ink:'#f7efe8', noneInk:'#a99ca4',
+    rIn:.3, rOut:.955, gap:4, rad:5, lift:.1, pin:'#d08a63', pinDark:'#9a5f40', glow:'rgba(230,165,126,.75)', stroke:'rgba(255,240,230,.9)',
+    glaze:'radial-gradient(circle at 30% 24%,rgba(255,255,255,.13),rgba(255,255,255,0) 46%)'}),
+  a: {
+    hub: .3, colors: sectorsA, flap: 15,
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, R = S / 2 - 6, rimW = R * .075, F = R - rimW, n = ITEMS.length, a = TAU / n;
+      const rim = t.dark ? '#2a2f2c' : '#fbf8f3';
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = rim; ctx.fill();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a, c = cols[i];
+        const g = ctx.createRadialGradient(cx, cy, R * .12, cx, cy, F);
+        g.addColorStop(0, mix(c, '#ffffff', .16)); g.addColorStop(.7, c); g.addColorStop(1, mix(c, '#000000', .1));
+        wedge(ctx, cx, cy, 0, F, a0, a1, 0); ctx.fillStyle = g; ctx.fill();
+        if (it.kind === 'none'){ // quiet hatch so the empty sector is honest but not a black hole
+          ctx.save(); wedge(ctx, cx, cy, 0, F, a0, a1, 0); ctx.clip();
+          ctx.strokeStyle = t.dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.05)'; ctx.lineWidth = 2;
+          for (let k = -S; k < S; k += 9){ ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k + S, S); ctx.stroke(); }
+          ctx.restore();
+        }
+      });
+      ctx.strokeStyle = rim; ctx.lineWidth = 2.5;
+      for (let i = 0; i < n; i++){ const th = -Math.PI / 2 + i * a; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(th) * F, cy + Math.sin(th) * F); ctx.stroke(); }
+      const sh = ctx.createRadialGradient(cx, cy, F * .86, cx, cy, F);
+      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.16)');
+      ctx.beginPath(); ctx.arc(cx, cy, F, 0, TAU); ctx.fillStyle = sh; ctx.fill();
+      ctx.strokeStyle = t.dark ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.16)'; ctx.lineCap = 'round'; ctx.lineWidth = 2;
+      for (let i = 0; i < n; i++){ const th = -Math.PI / 2 + i * a; ctx.beginPath(); ctx.moveTo(cx + Math.cos(th) * (R - rimW * .72), cy + Math.sin(th) * (R - rimW * .72)); ctx.lineTo(cx + Math.cos(th) * (R - rimW * .3), cy + Math.sin(th) * (R - rimW * .3)); ctx.stroke(); }
+      labels(ctx, cx, cy, n, {rText:F * .76, rIcon:F * .52, iconSize:F * .14, maxW:2 * F * .76 * Math.sin(a / 2) * .84, base:Math.round(S * .046),
+        colorOf:i => ITEMS[i].kind === 'none' ? t.muted : inkOn(cols[i], '#1d2420', '#ffffff')});
+    },
+    face(S){ const R = S / 2 - 6; return {rIn:0, rOut:R - R * .075, gap:0}; },
+    pointer(t){ const fill = t.dark ? '#f1eee6' : '#2b302d';
+      return `<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 38C9 28 4 21 4 14a11 11 0 0 1 22 0c0 7-5 14-11 24z" fill="${fill}" stroke="rgba(0,0,0,.18)" stroke-width="1"/><circle cx="15" cy="14" r="4.5" fill="${t.accent}"/></svg>`; },
+    pointerPivot:'15px 14px', pointerTop:-12,
+    glaze:'radial-gradient(circle at 30% 24%,rgba(255,255,255,.26),rgba(255,255,255,0) 46%)',
+  },
+  b: {
+    hub: .42, colors: sectorsB, flap: 6,
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, R = S / 2 - 4, rIn = R * .45, n = ITEMS.length, a = TAU / n;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = t.dark ? mix(t.panel, '#000000', .25) : mix(t.panel, '#000000', .035); ctx.fill();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a;
+        if (it.kind === 'none'){
+          wedge(ctx, cx, cy, rIn + 5, R - 9, a0, a1, 15); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+          ctx.strokeStyle = t.dark ? 'rgba(255,255,255,.28)' : 'rgba(0,0,0,.25)'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.setLineDash([]);
+        } else roundWedge(ctx, cx, cy, rIn, R - 4, a0, a1, 5, 5, cols[i]);
+      });
+      labels(ctx, cx, cy, n, {rText:R * .81, rIcon:R * .6, iconSize:R * .12, maxW:2 * R * .81 * Math.sin(a / 2) * .8, base:Math.round(S * .045), weight:600,
+        colorOf:i => ITEMS[i].kind === 'none' ? t.muted : inkOn(cols[i], t.dark ? '#121513' : '#1b1f1d', '#ffffff')});
+    },
+    face(S){ const R = S / 2 - 4; return {rIn:R * .45, rOut:R - 4, gap:5, round:5}; },
+    pointer(t){ return `<svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M4 3h14c1.6 0 2.4 1.8 1.4 3l-7 8.6c-.8.9-2 .9-2.8 0L2.6 6C1.6 4.8 2.4 3 4 3z" fill="${t.ink}"/></svg>`; },
+    pointerPivot:'11px 3px', pointerTop:-6,
+  },
+  c: {
+    hub: .3, colors: sectorsC, flap: 19,
+    draw(ctx, S, t, cols){
+      const cx = S / 2, cy = S / 2, R = S / 2 - 6, n = ITEMS.length, a = TAU / n;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = '#fffaf2'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(120,80,40,.08)'; ctx.beginPath(); ctx.arc(cx, cy, R - 1.5, 0, TAU); ctx.stroke();
+      ITEMS.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * a, a1 = a0 + a;
+        if (it.kind === 'none'){
+          roundWedge(ctx, cx, cy, R * .2, R * .92, a0, a1, 7, 9, cols[i]);
+          wedge(ctx, cx, cy, R * .2 + 9, R * .92 - 9, a0, a1, 25); ctx.setLineDash([5, 5]); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(90,60,50,.3)'; ctx.stroke(); ctx.setLineDash([]);
+        } else {
+          const g = ctx.createRadialGradient(cx, cy, R * .2, cx, cy, R * .92);
+          g.addColorStop(0, mix(cols[i], '#ffffff', .25)); g.addColorStop(1, cols[i]);
+          roundWedge(ctx, cx, cy, R * .2, R * .92, a0, a1, 7, 9, g);
+        }
+      });
+      labels(ctx, cx, cy, n, {rText:R * .74, rIcon:R * .52, iconSize:R * .14, maxW:2 * R * .74 * Math.sin(a / 2) * .78, base:Math.round(S * .046), weight:700,
+        colorOf:i => ITEMS[i].kind === 'none' ? '#8a7470' : '#3b2b2b'});
+    },
+    face(S){ const R = S / 2 - 6; return {rIn:R * .2, rOut:R * .92, gap:7, round:9}; },
+    pointer(){ return `<svg width="34" height="48" viewBox="0 0 34 48" aria-hidden="true"><path d="M17 46c-3-8-8-14-8-20h16c0 6-5 12-8 20z" fill="#e0634b"/><circle cx="17" cy="15" r="13" fill="#ff7d63"/><circle cx="17" cy="15" r="13" fill="none" stroke="rgba(0,0,0,.12)"/><circle cx="12.5" cy="10.5" r="3.6" fill="rgba(255,255,255,.55)"/></svg>`; },
+    pointerPivot:'17px 15px', pointerTop:-16,
+    glaze:'radial-gradient(circle at 30% 24%,rgba(255,255,255,.4),rgba(255,255,255,0) 44%)',
+  },
+};
+
+// ---------- motion ----------
+const ease = u => 1 - (1 - u) ** 4 * (1 + 4 * u);  // zero speed at both ends
+function plan(R0, idx, n){
+  const a = TAU / n, back = Math.min(.16, a * .45), T1 = .3, T2 = 3.7, D = T1 + T2;
+  const s2 = R0 - back, target = (((-(idx + .5) * a) % TAU) + TAU) % TAU, cur = ((s2 % TAU) + TAU) % TAU;
+  const delta = ((target - cur + TAU) % TAU) + TAU * (5 + (Math.random() < .5 ? 0 : 1));
+  const at = t => t <= 0 ? R0 : t < T1 ? R0 - back * (1 - (1 - t / T1) ** 2) : s2 + delta * ease(Math.min(1, (t - T1) / T2));
+  const clicks = []; let last = Math.floor(R0 / a), lastT = -1;
+  for (let t = .001; t <= D; t += .001){
+    const r = at(t), k = Math.floor(r / a);
+    if (k !== last){
+      const v = Math.abs(at(t + .002) - at(t - .002)) / .004, rate = v / a; // sectors per second
+      if (t - lastT >= .024){ clicks.push({t, gain: .45 + .55 * (1 - Math.min(1, rate / 32))}); lastT = t; }
+      last = k;
+    }
+  }
+  const N = 64, vel = []; let vmax = 0;
+  for (let i = 0; i < N; i++){ const t = i / (N - 1) * D; const v = Math.abs(at(t + .005) - at(t - .005)) / .01; vel.push(v); vmax = Math.max(vmax, v); }
+  return {at, duration:D, clicks, velocity:vel.map(v => v / vmax), final:s2 + delta};
+}
+
+// ---------- wheel ----------
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+class Wheel {
+  constructor(card){
+    this.card = card; this.key = card.dataset.variant; this.v = VARIANTS[this.key];
+    const q = s => card.querySelector(s);
+    this.stage = q('.stage'); this.disc = q('.disc'); this.glowCv = q('.glow'); this.fx = q('.fx'); this.ptr = q('.pointer');
+    this.glaze = q('.glaze'); this.lightsCv = q('.lights'); this.lightMode = 'idle'; this.lightT0 = 0; this.plate = q('.plate'); this.btn = q('.hub'); this.out = q('.result');
+    this.R = 0; this.pa = 0; this.pv = 0; this.busy = false; this.particles = [];
+    this.btn.addEventListener('click', () => this.spin());
+    new ResizeObserver(() => this.layout()).observe(q('.holder'));
+    if (this.v.lights){
+      let last = 0;
+      const loop = now => { if (!document.hidden && this.S && now - last > 30){ last = now; this.drawLights(now / 1000); } requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    } else if (this.lightsCv) this.lightsCv.hidden = true;
+  }
+  layout(){
+    const w = this.card.querySelector('.holder').clientWidth;
+    const S = Math.max(250, Math.min(340, Math.floor(w - 8)));
+    if (S === this.S && !this.dirty) return; this.S = S; this.dirty = false;
+    const dpr = Math.min(2, devicePixelRatio || 1); this.dpr = dpr;
+    this.stage.style.width = this.stage.style.height = S + 'px';
+    for (const c of [this.disc, this.glowCv, this.lightsCv].filter(Boolean)){ c.width = c.height = S * dpr; c.style.width = c.style.height = S + 'px'; }
+    this.fx.width = this.fx.height = Math.round(S * 1.6 * dpr);
+    const hub = Math.round(S * this.v.hub); this.btn.style.width = this.btn.style.height = hub + 'px';
+    if (this.glaze){ const r = S / 2 - 6; this.glaze.style.left = this.glaze.style.top = (S / 2 - r) + 'px'; this.glaze.style.width = this.glaze.style.height = r * 2 + 'px'; this.glaze.style.background = this.v.glaze; }
+    this.render();
+  }
+  render(){
+    const t = theme(), S = this.S; if (!S) return;
+    this.cols = this.v.colors(t);
+    const ctx = this.disc.getContext('2d'); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, S, S);
+    this.v.draw(ctx, S, t, this.cols);
+    this.ptr.innerHTML = this.v.pointer(t);
+    this.ptr.style.transformOrigin = this.v.pointerPivot; this.ptr.style.marginTop = this.v.pointerTop + 'px';
+    this.ptr.style.marginLeft = -(parseFloat(this.ptr.firstChild.getAttribute('width')) / 2) + 'px';
+    this.drawGlow(t); this.setRot();
+    if (this.key === 'a') this.card.style.setProperty('--a-rim', t.dark ? '#2a2f2c' : '#fbf8f3'), this.card.style.setProperty('--a-hub-hi', mix(t.accent, '#ffffff', .35));
+  }
+  drawGlow(t){
+    // Static overlay: the winning sector always ends under the pointer, at the top.
+    const S = this.S, ctx = this.glowCv.getContext('2d'), f = this.v.face(S), a = TAU / ITEMS.length, cx = S / 2, cy = S / 2;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, S, S);
+    const a0 = -Math.PI / 2 - a / 2, a1 = a0 + a;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, f.rOut + 1, 0, TAU);
+    if (f.rIn) ctx.arc(cx, cy, f.rIn - 1, 0, TAU, true);
+    ctx.moveTo(cx, cy); ctx.arc(cx, cy, f.rOut + 2, a1, a0, true); ctx.closePath();
+    ctx.fillStyle = t.dark ? 'rgba(12,14,15,.55)' : 'rgba(255,255,255,.55)'; ctx.fill('evenodd');
+    ctx.restore();
+    wedge(ctx, cx, cy, f.rIn, f.rOut, a0, a1, f.gap || 0);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = this.v.glowStroke || (this.key === 'c' ? '#ffffff' : t.dark ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.95)');
+    ctx.shadowColor = this.v.glowColor || (this.key === 'c' ? 'rgba(255,139,115,.8)' : t.accent); ctx.shadowBlur = 14; ctx.stroke();
+  }
+  setLights(mode){ this.lightMode = mode; this.lightT0 = performance.now() / 1000; }
+  bulb(i, N, t){
+    const L = this.v.lights, m = this.lightMode, since = t - this.lightT0;
+    if (m === 'spin'){ const off = this.R / (TAU / N), d = (((i - off) % 3) + 3) % 3; return d < 1 ? 1 - d * .7 : .16; }
+    if (m === 'win'){ if (since < 1.5) return Math.floor(since / .18) % 2 ? .12 : 1; if (since < 3.2) return .95; this.lightMode = 'idle'; }
+    if (m === 'special'){ if (since < 1.8){ const w = (((i / N - since * 1.4) % 1) + 1) % 1; return .15 + .85 * Math.max(0, 1 - Math.min(w, 1 - w) * 7); }
+      if (since < 3) return Math.floor(since / .15) % 2 ? .15 : 1; if (since < 4.2) return 1; this.lightMode = 'idle'; }
+    if (m === 'none'){ if (since < 1.8) return .08 + .1 * Math.max(0, 1 - since); this.lightMode = 'idle'; }
+    if (L.twinkle) return .22 + .78 * Math.max(0, Math.sin(t * 1.1 + i * 2.399)) ** 8;
+    return .3 + .5 * (.5 + .5 * Math.sin(t * TAU / 1.6 + (i % 2) * Math.PI));
+  }
+  drawLights(t){
+    const L = this.v.lights, S = this.S, ctx = this.lightsCv.getContext('2d'), {R, rimW} = litBase(S), rr = R - rimW / 2, N = L.count, cx = S / 2, cy = S / 2;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, S, S); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < N; i++){
+      const th = -Math.PI / 2 + (i + .5) / N * TAU, x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr, b = this.bulb(i, N, t), c = L.colors[i % L.colors.length];
+      const gr = L.size * (3 + 2.2 * b), g = ctx.createRadialGradient(x, y, 0, x, y, gr), [r_, g_, b_] = rgb(c);
+      g.addColorStop(0, `rgba(${r_},${g_},${b_},${.55 * b})`); g.addColorStop(1, `rgba(${r_},${g_},${b_},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gr, 0, TAU); ctx.fill();
+      ctx.fillStyle = mix(mix('#3a2a24', c, .25 + .75 * b), '#ffffff', .55 * b); ctx.beginPath(); ctx.arc(x, y, L.size, 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  setRot(){ const d = `rotate(${this.R}rad)`; this.disc.style.transform = d; }
+  pick(){
+    const f = state.force;
+    if (f === 'special') return ITEMS.findIndex(i => i.kind === 'special');
+    if (f === 'none') return ITEMS.findIndex(i => i.kind === 'none');
+    const pool = f === 'prize' ? ITEMS.map((it, i) => [it, i]).filter(([it]) => !it.kind) : ITEMS.map((it, i) => [it, i]);
+    const tot = pool.reduce((s, [it]) => s + it.w, 0); let r = Math.random() * tot;
+    for (const [it, i] of pool){ r -= it.w; if (r <= 0) return i; } return pool[pool.length - 1][1];
+  }
+  async spin(){
+    if (this.busy) return;
+    this.busy = true; this.btn.disabled = true; this.glowCv.classList.remove('on'); this.out.innerHTML = '&nbsp;'; this.out.className = 'result';
+    const ctx = Audio.muted ? null : Audio.ensure();
+    if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 200))]);
+    const idx = this.pick(), item = ITEMS[idx], outcome = item.kind === 'special' ? 'special' : item.kind === 'none' ? 'none' : 'prize';
+    const p = plan(this.R, idx, ITEMS.length);
+    if (reduced.matches || state.skip){
+      this.R = p.final; this.setRot();
+      Audio.play(SOUND[this.v.sound || this.key], {duration:0, clicks:[], velocity:null, outcome});
+      return this.finish(item, outcome);
+    }
+    if (this.v.lights) this.setLights('spin');
+    this.voice = Audio.play(SOUND[this.v.sound || this.key], {duration:p.duration, clicks:p.clicks, velocity:p.velocity, outcome});
+    const a = TAU / ITEMS.length, t0 = performance.now(); let last = Math.floor(this.R / a), prev = t0;
+    await new Promise(resolve => {
+      const step = now => {
+        const t = (now - t0) / 1000, dt = Math.min(.05, (now - prev) / 1000); prev = now;
+        this.R = p.at(Math.min(t, p.duration)); this.setRot();
+        const k = Math.floor(this.R / a);
+        if (k !== last){ this.pa = (k > last ? -1 : 1) * this.v.flap; this.pv = 0; last = k; }
+        this.pv += (-900 * this.pa - 30 * this.pv) * dt; this.pa += this.pv * dt;
+        this.ptr.style.transform = `rotate(${this.pa}deg)`;
+        if (t < p.duration || Math.abs(this.pa) > .05) requestAnimationFrame(step); else { this.ptr.style.transform = ''; resolve(); }
+      };
+      requestAnimationFrame(step);
+    });
+    this.R = p.final; this.setRot();
+    this.finish(item, outcome);
+  }
+  finish(item, outcome){
+    this.glowCv.classList.add('on');
+    if (this.v.lights) this.setLights(outcome === 'prize' ? 'win' : outcome);
+    this.out.className = 'result show' + (outcome === 'special' ? ' special' : '');
+    this.out.innerHTML = '<span>' + (outcome === 'none' ? 'В этот раз без приза' : outcome === 'special' ? `Особый приз: <b>${item.title}</b>` : `Ваш приз: <b>${item.title}</b>`) + '</span>';
+    if (outcome !== 'none' && !reduced.matches && !this.v.lights) this.confetti(outcome === 'special' ? 70 : 38);
+    this.busy = false; this.btn.disabled = false;
+  }
+  confetti(count){
+    const S = this.S, W = this.fx.width, ctx = this.fx.getContext('2d'), dpr = this.dpr, ox = W / 2, oy = W / 2 - (S / 2) * dpr + 24 * dpr;
+    const cols = [...new Set(this.cols.filter((c, i) => !ITEMS[i].kind)), theme().accent];
+    for (let i = 0; i < count; i++){
+      const ang = -Math.PI / 2 + (Math.random() - .5) * 2.0, sp = (130 + Math.random() * 190) * dpr;
+      this.particles.push({x:ox, y:oy, vx:Math.cos(ang) * sp, vy:Math.sin(ang) * sp, r:(3 + Math.random() * 3) * dpr, c:cols[i % cols.length], rot:Math.random() * 6, vr:(Math.random() - .5) * 10, life:0, round:Math.random() < .45});
+    }
+    if (this.fxRunning) return; this.fxRunning = true; let prev = performance.now();
+    const step = now => {
+      const dt = Math.min(.04, (now - prev) / 1000); prev = now; ctx.clearRect(0, 0, W, W);
+      this.particles = this.particles.filter(p => (p.life += dt) < 1.5);
+      for (const p of this.particles){
+        p.vy += 520 * dpr * dt; p.vx *= .985; p.vy *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        ctx.globalAlpha = Math.max(0, 1 - p.life / 1.5); ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        if (p.round){ ctx.beginPath(); ctx.arc(0, 0, p.r * .7, 0, TAU); ctx.fill(); } else ctx.fillRect(-p.r, -p.r * .45, p.r * 2, p.r * .9);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      if (this.particles.length) requestAnimationFrame(step); else { this.fxRunning = false; ctx.clearRect(0, 0, W, W); }
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+// ---------- controls ----------
+const wheels = [...document.querySelectorAll('.card')].map(c => new Wheel(c));
+function applyTheme(){
+  const t = theme(), r = document.documentElement.style;
+  for (const k of ['bg', 'panel', 'ink', 'muted', 'line']) r.setProperty('--' + k, t[k]);
+  r.setProperty('--accent', t.accent); r.setProperty('--accent-ink', t.accentInk);
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
+  document.querySelectorAll('#accents .sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hex === state.accent)));
+  document.querySelectorAll('#force button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.force)));
+  document.querySelectorAll('#skip button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.skip === '1') === state.skip)));
+  wheels.forEach(w => { w.dirty = true; w.layout(); });
+  try { localStorage.setItem('wheel-styles.ui', JSON.stringify(state)); } catch {}
+}
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { state.mode = b.dataset.mode; applyTheme(); });
+document.querySelectorAll('#force button').forEach(b => b.onclick = () => { state.force = b.dataset.f; applyTheme(); });
+document.querySelectorAll('#skip button').forEach(b => b.onclick = () => { state.skip = b.dataset.skip === '1'; applyTheme(); });
+const muteBtn = document.getElementById('mute'), vol = document.getElementById('vol');
+function showMute(){ muteBtn.textContent = Audio.muted ? 'Выкл.' : 'Вкл.'; muteBtn.setAttribute('aria-pressed', String(!Audio.muted)); }
+muteBtn.onclick = () => { Audio.setMuted(!Audio.muted); showMute(); };
+vol.value = Audio.volume; vol.oninput = () => { Audio.setVolume(+vol.value); if (Audio.muted){ Audio.setMuted(false); showMute(); } };
+showMute(); applyTheme();
+</script>
+</body>
+</html>

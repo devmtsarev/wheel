@@ -130,3 +130,13 @@ test('a lost request that never reached the API expires without being submitted 
   assert.equal(player.pending,false);
   assert.equal(calls.filter(method=>method==='POST').length,1);
 });
+
+test('the widget marks the jackpot by the role from the public wheel', async () => {
+  const {remotePlayer} = await import('../../experience/player/remote.js');
+  const request = async url => url.startsWith('/widget-token') ? Response.json({token:'t'}) :
+    Response.json({viewer_id:'v',wheel_id:'w',server_time:1,viewer_nonce:0,current_price:20,content_hash:'h',items:[
+      {name:'Спасибо',price:5,ppm:600000,role:'consolation'},{name:'Танец',price:40,ppm:390000,role:'regular'},
+      {name:'Особый номер',price:500,ppm:10000,role:'jackpot'}]});
+  const state = await remotePlayer('w',{request,storage:{getItem:()=>null}}).getState();
+  assert.deepEqual(state.items.map(i => i.kind),['regular','regular','jackpot']);
+});
