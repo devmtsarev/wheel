@@ -42,7 +42,7 @@
 
 ```sh
 # модель цены, страница калькулятора и прототип интерфейсов
-node --test calc/model.test.js calc/page.test.js experience/shared/store.test.mjs experience/embed/wheel.test.mjs experience/shared/variance.test.mjs experience/shared/host-theme.test.mjs experience/demos/supply-demand/data.test.mjs
+node --test calc/model.test.js calc/page.test.js experience/shared/store.test.mjs experience/embed/wheel.test.mjs experience/shared/variance.test.mjs experience/shared/host-theme.test.mjs experience/player/skins.test.mjs experience/demos/supply-demand/data.test.mjs
 node experience/scripts/audit-variance.mjs
 
 # сервер

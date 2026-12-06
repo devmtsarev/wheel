@@ -25,7 +25,7 @@ export function remotePlayer(wheel, {request = fetch, storage = localStorage, lo
     const colors = ['#749384','#cbbb92','#8595a6','#cfaa91','#a5ae91'];
     return {version:wheel, viewerId:viewer, configHash:w.content_hash, price:w.current_price, available:!w.paused, viewerNonce:w.viewer_nonce, balance:null,
       spent:null, pending:!!storage.getItem(slot), items:w.items.map((i,n) => ({
-        id:String(n),label:i.name,title:i.name,menu:i.price,ppm:i.ppm,color:colors[n%colors.length],kind:i.price ? 'regular' : 'none',
+        id:String(n),label:i.name,title:i.name,menu:i.price,ppm:i.ppm,color:colors[n%colors.length],kind:!i.price ? 'none' : i.role === 'jackpot' ? 'jackpot' : 'regular',
       }))};
   }
   async function receipt(token,intent, signal) {

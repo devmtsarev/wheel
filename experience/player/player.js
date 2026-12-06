@@ -1,24 +1,25 @@
 import {menuFor,widgetItems,read,spin,topUp,subscribe,esc,time,ensureEpoch,revealEpoch,sessionSpent} from '../shared/store.js';
 import {sha256Hex} from '../shared/fairness.js';
 import {remotePlayer} from './remote.js';
-import {PrizeWheel,THEMES} from './original-wheel.js';
+import {PrizeWheel,SKINS} from './original-wheel.js';
 const $=id=>document.getElementById(id);
-const parentOrigin=new URLSearchParams(location.search).get('parentOrigin');
+const params=new URLSearchParams(location.search);
+const parentOrigin=params.get('parentOrigin');
+// The platform picks the skin for its whole site (embed data-wheel-skin). spin=skip is a test switch only.
+let skin=SKINS[params.get('skin')]?params.get('skin'):'velvet';
+const skipSpin=params.get('spin')==='skip';
 function send(type,payload){if(parentOrigin&&parentOrigin!=='null')parent.postMessage({source:'wheel-player',type,payload},parentOrigin);}
-let wheel, latestHostTheme=null, useHostTheme=true;
-function applyTheme(theme){
-  wheel.setTheme(theme);
-  for(const key of ['bg','panel','ink','muted','accent','accent-ink','gold','line'])document.documentElement.style.setProperty('--wheel-'+key,theme[key]);
+let wheel;
+// Page chrome (header, details panel) uses the skin's colours too.
+function paintPage(name){
+  const ui=SKINS[name].ui;
+  for(const key of ['bg','panel','ink','muted','accent','accent-ink','gold','line'])document.documentElement.style.setProperty('--wheel-'+key,ui[key]);
+  document.querySelectorAll('[data-skin]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.skin===name)));
 }
+paintPage(skin);
 window.addEventListener('message',event=>{
   if (event.source===parent && event.origin===parentOrigin && event.data?.source==='wheel-host' && event.data.type==='closed') wheel?.cancelIntent();
-  const value=globalThis.WheelHostTheme.fromMessage(event,parentOrigin,parent);
-  if(!value)return;latestHostTheme=value;
-  $('auto-theme').disabled=false;
-  if(wheel&&useHostTheme){applyTheme(globalThis.WheelHostTheme.create(value));selectThemeButton($('auto-theme'));}
 });
-function selectThemeButton(button){document.querySelectorAll('[data-theme],#auto-theme').forEach(x=>x.setAttribute('aria-pressed',String(x===button)));}
-$('auto-theme').onclick=()=>{useHostTheme=true;if(latestHostTheme)applyTheme(globalThis.WheelHostTheme.create(latestHostTheme));selectThemeButton($('auto-theme'));};
 function closeCurrentView(){if(wheel&&!wheel.el.res.hidden){wheel.closeResult();return;}if(wheel?.detailsOpen){wheel.setDetails(false);return;}wheel?.cancelIntent();send('close');}
 $('close').onclick=closeCurrentView;document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeCurrentView();}});
 try{
@@ -42,9 +43,10 @@ try{
     const items=x.itemsSnapshot||widgetItems(menuFor(read()));
     return {...x,items,itemIndex:items.findIndex(i=>i.id===x.prize.id)};
   },revealEpoch};
-  const host=$('host');wheel=new PrizeWheel(host,{server,theme:'night',viewerId:'demo-viewer'});
+  const host=$('host');wheel=new PrizeWheel(host,{server,skin,viewerId:'demo-viewer',skipSpin});
   if (liveWheel) {
     $('topup').hidden = true;
+    document.querySelectorAll('[data-skin]').forEach(b => b.hidden = true);
     document.querySelector('.demo-foot').hidden = true;
     wheel.root.querySelector('.fair').hidden = true;
   }
@@ -68,8 +70,9 @@ try{
   if (!liveWheel) subscribe(()=>{if(!wheel.verifying&&!wheel.busy)wheel.refresh().catch(e=>$('message').textContent=e.message);history();});
   host.addEventListener('prizewheel',e=>{if(e.detail.type==='details.toggle'){const open=e.detail.payload.open;if(open)history();$('extras').hidden=!open;document.body.classList.toggle('details-open',open);$('view-title').textContent=open?'Детали колеса':'';$('close').setAttribute('aria-label',open?'Close details':'Close wheel');window.scrollTo(0,0);}if(e.detail.type==='wallet.request')$('topup').click();if(e.detail.type==='spin.resolved'){history();const p=e.detail.payload;send('spin.resolved',{spinId:p.spinId,prizeId:p.item.id,price:p.price});}});
   $('topup').onclick=async()=>{try{await topUp();$('message').textContent='Добавлено 200 демо-токенов.';}catch(e){$('extras').hidden=false;$('message').textContent=e.message;}};
-  document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{useHostTheme=false;applyTheme(THEMES[b.dataset.theme]);selectThemeButton(b);});
-  await wheel.ready;history();if(latestHostTheme&&useHostTheme){applyTheme(globalThis.WheelHostTheme.create(latestHostTheme));selectThemeButton($('auto-theme'));}send('ready');
+  // Local demo only: compare skins. A live widget shows the platform's choice.
+  document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{skin=b.dataset.skin;wheel.setSkin(skin);paintPage(skin);});
+  await wheel.ready;history();send('ready');
   if (liveWheel) {
     const update = () => { if (!wheel.busy && !document.hidden) wheel.refresh().catch(() => {}); };
     window.addEventListener('online',update);

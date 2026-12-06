@@ -14,6 +14,10 @@ The widget never handles money. It shows the wheel, chances and price from the s
 | [UC-02 Verify a spin's fairness](UC-02-verify-fairness.md) | partial: endpoint only |
 | [UC-03 View own spins and prizes](UC-03-view-own-spins.md) | no |
 
+## Look and sound
+
+The platform picks one skin for its whole site with `data-wheel-skin`: `velvet` (default) or `neon`. Sector labels have no icons, because prizes differ per model. The wheel always stops at the centre of the drawn sector and never stages a near miss; the jackpot is recognised by the item's `role`. Sound is synthesised in the browser and on by default; the viewer can mute it. Details: [`experience/README.md`](../../experience/README.md#wheel-skins-and-sound).
+
 ## Price shown and price charged
 
 The price is locked at the click: the widget sends `shown_price`, and if the current price differs the server answers 409 `price_changed`, so the viewer confirms the new price again (G9). Dynamic price is off in MVP, so this happens only when a new wheel version is published.

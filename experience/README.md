@@ -69,9 +69,28 @@ Saving creates a new version and fairness epoch. Old spin records include immuta
 
 The upstream [`api/README.md`](../api/README.md) and OpenAPI document describe a server reserve/commit flow, signed webhooks, widget tokens and WebSocket updates. This prototype does not call those endpoints or claim to implement their guarantees. Its single local atomic spin transaction stands in for that flow. Production integration must reconcile the new automatic inverse-price inputs (direct prices + overhead, derived price/ppm) with API wheel versions; preserve server-issued price validity, idempotency and payment reservation semantics; and replace local seed storage with server ownership. No secrets belong in the embed.
 
+## Wheel skins and sound
+
+The platform picks one skin for its whole site with an embed attribute:
+
+```html
+<script src="/experience/embed/wheel.js" defer data-wheel-skin="neon"></script>
+```
+
+- `velvet` (default): deep wine, ochre, moss, plum and petrol sectors with rounded corners on a dark plate; confetti for a prize.
+- `neon`: dark sectors with pink and violet neon lines; 32 lights on a fixed rim. They breathe at rest, chase the wheel while it turns, blink for a prize, sweep round for the jackpot and dim for no prize.
+
+Unknown values fall back to `velvet`. Viewers do not choose a skin; the local demo's Details has a Бархат/Неон switch for comparison only. Skins live in `player/skins.js` as data plus drawing; prizes, chances and the drawn result never depend on them. Sector labels carry no icons, because prizes differ per model. Up to 12 sectors, labels run across the sector and are upright when it stops under the pointer; with more, they run along the radius. One font size for the whole wheel; a name that still does not fit is shortened with an ellipsis and shown in full on the result card. The server marks the jackpot with `role` in `GET /wheels/{id}/public`.
+
+The wheel is drawn once per state, size or skin change and rotated with CSS while spinning. `player/spin-motion.js` plans each spin: a short wind-up, then an ease-out that always stops at the centre of the drawn sector, with the last sector boundary passing at least half a second before the stop. After landing the drawn sector stays bright and the others dim; the result card appears 0.9 s later.
+
+Sound is synthesised with Web Audio in `player/spin-sound.js`, with no audio files, and is on by default; the **Звук** button remembers the viewer's choice. Every click of a spin is scheduled on the audio clock from the same plan, so the rhythm stays even when frames drop. Each skin has its own voice: velvet — soft rubbery clicks, a double bounce on stopping and an E major bell chord; neon — short electric blips, a low thud and an Emaj7 synth chord. The jackpot adds a note on top; no prize is one quiet note. In Safari the audio session is `ambient`: it mixes with the stream and stays silent when the iPhone is in silent mode. Hiding the tab stops scheduled sounds.
+
+`?spin=skip` on the player URL is a test switch: the wheel jumps to the drawn sector and plays the landing sound. The embed never sets it. `/experience/demos/wheel-styles/` keeps the design exploration with all candidate skins and sounds.
+
 ## Automatic website colors
 
-The existing one-script embed now detects the host site's colors by default:
+The embed detects the host site's colors and uses them for the launcher button; the wheel itself uses the platform's skin:
 
 ```html
 <script src="/experience/embed/wheel.js" defer></script>
@@ -82,11 +101,8 @@ It composites CSS background colors beneath the overlay and looks for brand vari
 If none exist, it checks up to 64 links/buttons for a visible colored control. A neutral palette
 is used when no accent can be identified. Only `{background, accent}` hex colors are sent to
 the player; it does not send page content, capture screenshots, or inspect images/video.
-The overlay stays transparent. Wheel sectors, center button, launcher, balance and details
-adapt together. Segment labels and automatic-theme text use contrast-aware colors.
-This is a visual palette only: prize values, probabilities, operator configuration and proof
-snapshots do not change. In automatic mode, segment colors are derived from the site instead
-of the operator's custom colors; choosing a manual theme restores those item colors.
+The overlay stays transparent. The launcher button adapts to the site; the wheel, balance
+and details keep the skin's colours.
 
 Attribute/DOM changes, loaded stylesheets, scrolling, viewport changes and system light/dark
 changes trigger bounded resampling (at most once per 120 ms). Only changed palettes are
@@ -103,8 +119,7 @@ Optional integration overrides accept six-digit hex colors:
   data-wheel-accent="#3159cf" data-wheel-background="#f4f6fc"></script>
 ```
 
-Set `data-wheel-theme="manual"` to disable extraction. Viewers can also choose a manual
-palette in Details; it remains selected until they choose **Цвета сайта** again or reload.
+Set `data-wheel-theme="manual"` to disable extraction.
 
 The embed loads `shared/host-theme.js` from its own hosting path as a classic script and
 passes a CSP nonce when provided. Allow the widget script origin and player frame origin

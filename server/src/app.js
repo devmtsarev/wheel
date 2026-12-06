@@ -356,7 +356,7 @@ function createApp(config) {
       const win = wheel.items.reduce((s, it) => s + (it.price >= wheel.current_price ? it.ppm : 0), 0);
       return send(res, 200, {
         wheel_id: wheel.id, server_time:Date.now(), ...(w && {viewer_id:w.viewer_id,viewer_nonce:[...store.spins.values()].filter(s => s.wheel_id === wheel.id && s.viewer_id === w.viewer_id).length}),
-        items: wheel.items.map((it) => ({ name: it.name, price: it.price, ppm: it.ppm })),
+        items: wheel.items.map((it) => ({ name: it.name, price: it.price, ppm: it.ppm, role: it.role || 'regular' })),
         current_price: wheel.current_price, price_valid_for_s: PRICE_VALID_FOR_S,
         win_chance_ppm: win, content_hash: wheel.content_hash, paused: !adm.ok,
       });
